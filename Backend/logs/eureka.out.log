@@ -1,0 +1,89 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-02T12:09:11.805+01:00  INFO 4940 --- [eureka] [           main] c.e.e.EurokaServerApplication            : Starting EurokaServerApplication v0.0.1-SNAPSHOT using Java 17.0.20.1 with PID 4940 (C:\Users\dheke\Desktop\gestion_class\Backend\Eureka\target\Euroka_Server-0.0.1-SNAPSHOT.jar started by dheke in C:\Users\dheke\Desktop\gestion_class\Backend\Eureka)
+2026-12-02T12:09:11.810+01:00  INFO 4940 --- [eureka] [           main] c.e.e.EurokaServerApplication            : No active profile set, falling back to 1 default profile: "default"
+2026-12-02T12:09:13.221+01:00  INFO 4940 --- [eureka] [           main] o.s.cloud.context.scope.GenericScope     : BeanFactory id=c883bafd-cd71-32f8-ae8d-2855c5073bed
+2026-12-02T12:09:13.786+01:00  INFO 4940 --- [eureka] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8761 (http)
+2026-12-02T12:09:13.800+01:00  INFO 4940 --- [eureka] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-02T12:09:13.801+01:00  INFO 4940 --- [eureka] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-02T12:09:13.854+01:00  INFO 4940 --- [eureka] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1977 ms
+2026-12-02T12:09:15.368+01:00  INFO 4940 --- [eureka] [           main] c.n.d.provider.DiscoveryJerseyProvider   : Using JSON encoding codec LegacyJacksonJson
+2026-12-02T12:09:15.370+01:00  INFO 4940 --- [eureka] [           main] c.n.d.provider.DiscoveryJerseyProvider   : Using JSON decoding codec LegacyJacksonJson
+2026-12-02T12:09:15.639+01:00  INFO 4940 --- [eureka] [           main] c.n.d.provider.DiscoveryJerseyProvider   : Using XML encoding codec XStreamXml
+2026-12-02T12:09:15.639+01:00  INFO 4940 --- [eureka] [           main] c.n.d.provider.DiscoveryJerseyProvider   : Using XML decoding codec XStreamXml
+2026-12-02T12:09:15.913+01:00  INFO 4940 --- [eureka] [           main] o.s.v.b.OptionalValidatorFactoryBean     : Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2026-12-02T12:09:17.723+01:00  INFO 4940 --- [eureka] [           main] o.s.cloud.commons.util.InetUtils         : Cannot determine local hostname
+2026-12-02T12:09:19.214+01:00  INFO 4940 --- [eureka] [           main] o.s.cloud.commons.util.InetUtils         : Cannot determine local hostname
+2026-12-02T12:09:19.276+01:00  WARN 4940 --- [eureka] [           main] iguration$LoadBalancerCaffeineWarnLogger : Spring Cloud LoadBalancer is currently working with the default cache. While this cache implementation is useful for development and tests, it's recommended to use Caffeine cache in production.You can switch to using Caffeine cache, by adding it and org.springframework.cache.caffeine.CaffeineCacheManager to the classpath.
+2026-12-02T12:09:19.299+01:00  INFO 4940 --- [eureka] [           main] o.s.c.n.eureka.InstanceInfoFactory       : Setting initial instance status as: STARTING
+2026-12-02T12:09:19.327+01:00  INFO 4940 --- [eureka] [           main] com.netflix.discovery.DiscoveryClient    : Initializing Eureka in region us-east-1
+2026-12-02T12:09:19.328+01:00  INFO 4940 --- [eureka] [           main] com.netflix.discovery.DiscoveryClient    : Client configured to neither register nor query for data.
+2026-12-02T12:09:19.330+01:00  INFO 4940 --- [eureka] [           main] com.netflix.discovery.DiscoveryClient    : Discovery Client initialized at timestamp 1796209759329 with initial instances count: 0
+2026-12-02T12:09:19.369+01:00  INFO 4940 --- [eureka] [           main] c.n.eureka.DefaultEurekaServerContext    : Initializing ...
+2026-12-02T12:09:19.372+01:00  WARN 4940 --- [eureka] [           main] c.n.eureka.cluster.PeerEurekaNodes       : The replica size seems to be empty. Check the route 53 DNS Registry
+2026-12-02T12:09:19.385+01:00  INFO 4940 --- [eureka] [           main] c.n.e.registry.AbstractInstanceRegistry  : Finished initializing remote region registries. All known remote regions: []
+2026-12-02T12:09:19.385+01:00  INFO 4940 --- [eureka] [           main] c.n.eureka.DefaultEurekaServerContext    : Initialized
+2026-12-02T12:09:19.394+01:00  INFO 4940 --- [eureka] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-02T12:09:19.460+01:00  INFO 4940 --- [eureka] [           main] o.s.c.n.e.s.EurekaServiceRegistry        : Registering application EUREKA with eureka with status UP
+2026-12-02T12:09:19.475+01:00  INFO 4940 --- [eureka] [      Thread-10] o.s.c.n.e.server.EurekaServerBootstrap   : isAws returned false
+2026-12-02T12:09:19.476+01:00  INFO 4940 --- [eureka] [           main] o.s.c.n.e.s.EurekaServiceRegistry        : Unregistering application EUREKA with eureka with status DOWN
+2026-12-02T12:09:19.476+01:00  INFO 4940 --- [eureka] [      Thread-10] o.s.c.n.e.server.EurekaServerBootstrap   : Initialized server context
+2026-12-02T12:09:19.477+01:00  INFO 4940 --- [eureka] [      Thread-10] c.n.e.r.PeerAwareInstanceRegistryImpl    : Got 1 instances from neighboring DS node
+2026-12-02T12:09:19.477+01:00  WARN 4940 --- [eureka] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'
+2026-12-02T12:09:19.477+01:00  INFO 4940 --- [eureka] [      Thread-10] c.n.e.r.PeerAwareInstanceRegistryImpl    : Renew threshold is: 1
+2026-12-02T12:09:19.478+01:00  INFO 4940 --- [eureka] [           main] c.n.eureka.DefaultEurekaServerContext    : Shutting down ...
+2026-12-02T12:09:19.478+01:00  INFO 4940 --- [eureka] [      Thread-10] c.n.e.r.PeerAwareInstanceRegistryImpl    : Changing status to UP
+2026-12-02T12:09:19.480+01:00  INFO 4940 --- [eureka] [           main] c.n.eureka.DefaultEurekaServerContext    : Shut down
+2026-12-02T12:09:19.479+01:00 ERROR 4940 --- [eureka] [      Thread-10] o.s.c.n.e.server.EurekaServerBootstrap   : Cannot bootstrap eureka server :
+
+java.lang.IllegalStateException: Timer already cancelled.
+	at java.base/java.util.Timer.sched(Timer.java:409) ~[na:na]
+	at java.base/java.util.Timer.schedule(Timer.java:260) ~[na:na]
+	at com.netflix.eureka.registry.AbstractInstanceReg2026-12-02T12:09:39.296+01:00  INFO 3260 --- [eureka] [nio-8761-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-02T12:09:39.297+01:00  INFO 3260 --- [eureka] [nio-8761-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-02T12:09:39.299+01:00  INFO 3260 --- [eureka] [nio-8761-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-02T12:09:59.964+01:00  INFO 3260 --- [eureka] [nio-8761-exec-4] c.n.e.registry.AbstractInstanceRegistry  : Registered instance CLASSE-SERVICE/localhost:classe-service:8083 with status UP (replication=false)
+2026-12-02T12:10:04.035+01:00  INFO 3260 --- [eureka] [a-EvictionTimer] c.n.e.registry.AbstractInstanceRegistry  : Running the evict task with compensationTime 1ms
+2026-12-02T12:11:04.040+01:00  INFO 3260 --- [eureka] [a-EvictionTimer] c.n.e.registry.AbstractInstanceRegistry  : Running the evict task with compensationTime 4ms
+2026-12-02T12:12:04.053+01:00  INFO 3260 --- [eureka] [a-EvictionTimer] c.n.e.registry.AbstractInstanceRegistry  : Running the evict task with compensationTime 12ms
+2026-12-02T12:12:09.602+01:00  INFO 3260 --- [eureka] [nio-8761-exec-4] c.n.e.registry.AbstractInstanceRegistry  : Registered instance GATEWAY/localhost:gateway:8089 with status UP (replication=false)
+2026-12-02T12:13:04.061+01:00  INFO 3260 --- [eureka] [a-EvictionTimer] c.n.e.registry.AbstractInstanceRegistry  : Running the evict task with compensationTime 7ms
+2026-12-02T12:14:04.069+01:00  INFO 3260 --- [eureka] [a-EvictionTimer] c.n.e.registry.AbstractInstanceRegistry  : Running the evict task with compensationTime 8ms
+Configuration.java:67) ~[spring-cloud-netflix-eureka-server-5.1.0.jar!/:5.1.0]
+	at java.base/java.lang.Thread.run(Thread.java:842) ~[na:na]
+Caused by: java.lang.IllegalStateException: Timer already cancelled.
+	at java.base/java.util.Timer.sched(Timer.java:409) ~[na:na]
+	at java.base/java.util.Timer.schedule(Timer.java:260) ~[na:na]
+	at com.netflix.eureka.registry.AbstractInstanceRegistry.postInit(AbstractInstanceRegistry.java:1226) ~[eureka-core-2.0.6.jar!/:2.0.6]
+	at com.netflix.eureka.registry.PeerAwareInstanceRegistryImpl.openForTraffic(PeerAwareInstanceRegistryImpl.java:259) ~[eureka-core-2.0.6.jar!/:2.0.6]
+	at org.springframework.cloud.netflix.eureka.server.InstanceRegistry.openForTraffic(InstanceRegistry.java:77) ~[spring-cloud-netflix-eureka-server-5.1.0.jar!/:5.1.0]
+	at org.springframework.cloud.netflix.eureka.server.EurekaServerBootstrap.initEurekaServerContext(EurekaServerBootstrap.java:112) ~[spring-cloud-netflix-eureka-server-5.1.0.jar!/:5.1.0]
+	at org.springframework.cloud.netflix.eureka.server.EurekaServerBootstrap.contextInitialized(EurekaServerBootstrap.java:70) ~[spring-cloud-netflix-eureka-server-5.1.0.jar!/:5.1.0]
+	... 2 common frames omitted
+
+2026-12-02T12:09:19.485+01:00  INFO 4940 --- [eureka] [           main] com.netflix.discovery.DiscoveryClient    : Completed shut down of DiscoveryClient
+2026-12-02T12:09:19.512+01:00  INFO 4940 --- [eureka] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+2026-12-02T12:09:19.532+01:00 ERROR 4940 --- [eureka] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Web server failed to start. Port 8761 was already in use.
+
+Action:
+
+Identify and stop the process that's listening on port 8761 or configure this application to listen on another port.
+
