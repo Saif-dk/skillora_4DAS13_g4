@@ -10,14 +10,15 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "Identifiants de connexion")
 public class LoginRequest {
 
-    @NotBlank
-    @Email
-    @Schema(example = "admin@elearning.com")
+    @NotBlank(message = "L'email est obligatoire")
+    @Email(message = "Format d'email invalide")
+    @Schema(description = "Adresse email du compte", example = "etudiant1@test.com")
     private String email;
 
-    @NotBlank
-    @Schema(example = "Admin123!")
+    @NotBlank(message = "Le mot de passe est obligatoire")
+    @Schema(description = "Mot de passe du compte", example = "Test1234!")
     private String password;
 }

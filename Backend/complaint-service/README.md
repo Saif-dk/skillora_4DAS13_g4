@@ -218,15 +218,26 @@ Au démarrage, `DataInitializer` (`CommandLineRunner`) insère les référentiel
 
 Préfixe commun : `/api/v1`. **Tous les endpoints ci-dessous nécessitent un JWT valide.**
 
-| Méthode | URL | Accès | Codes HTTP |
-|---|---|---|---|
-| `GET` | `/api/v1/complaint-categories` | Authentifié | `200`, `401` |
-| `GET` | `/api/v1/complaint-statuses` | Authentifié | `200`, `401` |
-| `POST` | `/api/v1/complaints` | `STUDENT`, `TEACHER` | `201`, `400`, `401`, `403`, `404` |
-| `GET` | `/api/v1/complaints` | Authentifié (`?status=` optionnel) | `200`, `400`, `401` |
-| `GET` | `/api/v1/complaints/{id}` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` |
-| `POST` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `201`, `400`, `401`, `403`, `404`, `409` |
-| `PATCH` | `/api/v1/admin/complaints/{id}/status` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` |
+| Méthode | URL | Rôle requis | Codes HTTP | Description |
+|---|---|---|---|---|
+| `GET` | `/api/v1/complaint-categories` | Authentifié | `200`, `401` | Lister toutes les catégories |
+| `POST` | `/api/v1/complaint-categories` | `ADMIN` | `201`, `400`, `401`, `403`, `409` | Créer une catégorie (nom unique insensible à la casse) |
+| `PUT` | `/api/v1/complaint-categories/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Modifier une catégorie |
+| `DELETE` | `/api/v1/complaint-categories/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409` | Supprimer une catégorie (409 si utilisée) |
+| `GET` | `/api/v1/complaint-statuses` | Authentifié | `200`, `401` | Lister les statuts (lecture seule) |
+| `POST` | `/api/v1/complaints` | `STUDENT`, `TEACHER` | `201`, `400`, `401`, `403`, `404` | Créer une réclamation (`OPEN`) |
+| `GET` | `/api/v1/complaints` | Authentifié (`?status=` optionnel) | `200`, `400`, `401` | Lister ses réclamations (ou toutes si `ADMIN`) |
+| `GET` | `/api/v1/complaints/{id}` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` | Consulter une réclamation avec ses réponses |
+| `PUT` | `/api/v1/complaints/{id}` | Propriétaire uniquement (`OPEN`) | `200`, `400`, `401`, `403`, `404`, `409` | Modifier sujet, description, catégorie |
+| `DELETE` | `/api/v1/complaints/{id}` | Propriétaire (`OPEN`) ou `ADMIN` (toujours) | `204`, `400`, `401`, `403`, `404`, `409` | Supprimer une réclamation et ses réponses |
+| `GET` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` | Lister les réponses par date croissante |
+| `POST` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `201`, `400`, `401`, `403`, `404`, `409` | Ajouter une réponse (`OPEN` → `IN_PROGRESS` si `ADMIN`) |
+| `PUT` | `/api/v1/complaints/{id}/replies/{replyId}` | Auteur uniquement (non clôturée) | `200`, `400`, `401`, `403`, `404`, `409` | Modifier le contenu d'une réponse |
+| `DELETE` | `/api/v1/complaints/{id}/replies/{replyId}` | Auteur ou `ADMIN` | `204`, `400`, `401`, `403`, `404` | Supprimer une réponse |
+| `GET` | `/api/v1/admin/complaints` | `ADMIN` (`?status=&categoryId=&q=`) | `200`, `400`, `401`, `403` | Lister toutes les réclamations avec filtres |
+| `GET` | `/api/v1/admin/complaints/stats` | `ADMIN` | `200`, `401`, `403` | Statistiques globales (`total`, `byStatus`, `byCategory`) |
+| `PATCH` | `/api/v1/admin/complaints/{id}/assign` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | S'assigner la réclamation (`assignedAdminId`) |
+| `PATCH` | `/api/v1/admin/complaints/{id}/status` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Changer le statut (`IN_PROGRESS`, `ACCEPTED`, `REJECTED`) |
 
 ### Exemples de payloads
 
@@ -406,7 +417,7 @@ Toutes les erreurs (sécurité `401`/`403`, validation `400`, métier `400`/`403
 - Politique de session `STATELESS` avec désactivation de CSRF.
 - Authentification par filtre `JwtAuthFilter` (`OncePerRequestFilter`) avant `UsernamePasswordAuthenticationFilter`.
 - Endpoints publics : `/actuator/**`, `/error`, `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**`.
-- Endpoints admin : `/api/v1/admin/**` protégés par `hasRole("ADMIN")`.
+- Endpoints admin : `/api/v1/admin/**` ainsi que `POST`, `PUT`, `DELETE` sur `/api/v1/complaint-categories/**` protégés par `hasRole("ADMIN")`.
 - Tout autre endpoint exige un JWT valide (`anyRequest().authenticated()`).
 - Les réponses `401` et `403` de Spring Security sont formatées en JSON via `AuthenticationEntryPoint` et `AccessDeniedHandler`.
 
