@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface ComplaintCategoryRepository extends JpaRepository<ComplaintCategory, String> {
     Optional<ComplaintCategory> findByLibelle(String libelle);
     boolean existsByLibelle(String libelle);
+    boolean existsByLibelleIgnoreCase(String libelle);
+    boolean existsByLibelleIgnoreCaseAndIdNot(String libelle, String id);
 }

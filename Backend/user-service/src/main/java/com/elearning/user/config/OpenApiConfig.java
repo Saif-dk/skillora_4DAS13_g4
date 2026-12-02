@@ -25,13 +25,12 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI openAPI() {
         return new OpenAPI()
+                .servers(List.of(new Server().url("/").description("Serveur courant")))
                 .info(new Info()
                         .title("User Service API")
                         .version("1.0")
                         .description("Service de gestion des utilisateurs et de l'authentification JWT " +
                                 "pour la plateforme e-learning Skillora (projet ESPRIT, Architecture Web Distribuée, 4DAS13)"))
-                // URL relative : les requêtes partent vers l'origine de la page (direct ou via gateway)
-                .servers(List.of(new Server().url("/").description("Serveur courant")))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
     }
 }

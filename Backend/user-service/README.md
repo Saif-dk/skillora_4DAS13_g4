@@ -115,8 +115,9 @@ Fichier : `src/main/resources/application.properties`
 | `email` | String | Unique, indexé | Email (normalisé en minuscules) |
 | `passwordHash` | String | — | Mot de passe haché en BCrypt (`$2a$...`) |
 | `roleId` | String | FK → roles._id | Référence au rôle |
-| `status` | String | — | Statut : `ACTIVE` |
+| `status` | String (`UserStatus`) | — | Statut : `ACTIVE` ou `INACTIVE` |
 | `createdAt` | Instant | — | Date de création (UTC) |
+| `updatedAt` | Instant | — | Date de dernière modification (UTC) |
 
 ---
 
@@ -194,6 +195,21 @@ Au démarrage, `DataInitializer` crée automatiquement :
 ## 10. API — Endpoints
 
 Préfixe commun : `/api/v1`
+
+| Méthode | URL | Rôle requis | Codes HTTP | Description |
+|---|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Public | `201`, `400`, `409` | Inscription (`STUDENT` ou `TEACHER`, statut `ACTIVE`) |
+| `POST` | `/api/v1/auth/login` | Public | `200`, `400`, `401`, `403` | Connexion JWT (`403` si compte `INACTIVE`) |
+| `GET` | `/api/v1/users/me` | Authentifié | `200`, `401`, `403`, `404` | Consulter son profil |
+| `PUT` | `/api/v1/users/me` | Authentifié | `200`, `400`, `401`, `403` | Modifier `firstName` et `lastName` |
+| `PUT` | `/api/v1/users/me/password` | Authentifié | `200`, `400`, `401`, `403` | Changer son mot de passe (min 8 car.) |
+| `DELETE` | `/api/v1/users/me` | `STUDENT`, `TEACHER` | `204`, `401`, `403` | Supprimer son propre compte (`403` pour `ADMIN`) |
+| `GET` | `/api/v1/admin/users` | `ADMIN` (`?role=&status=&q=`) | `200`, `400`, `401`, `403` | Lister les utilisateurs avec filtres optionnels |
+| `GET` | `/api/v1/admin/users/{id}` | `ADMIN` | `200`, `401`, `403`, `404` | Obtenir un utilisateur par ID |
+| `PUT` | `/api/v1/admin/users/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404` | Modifier prénom, nom et rôle (`STUDENT`/`TEACHER`, hors `ADMIN`) |
+| `PATCH` | `/api/v1/admin/users/{id}/activate` | `ADMIN` | `200`, `401`, `403`, `404`, `409` | Activer un compte (`409` si déjà `ACTIVE`) |
+| `PATCH` | `/api/v1/admin/users/{id}/deactivate` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Désactiver un compte (interdit sur soi-même ou un `ADMIN`) |
+| `DELETE` | `/api/v1/admin/users/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404` | Supprimer un compte (interdit sur soi-même ou un `ADMIN`) |
 
 ### POST /api/v1/auth/register — Inscription (public)
 
