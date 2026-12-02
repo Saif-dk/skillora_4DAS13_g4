@@ -1,0 +1,15 @@
+com\skillora\course\event\CourseEventPublisherTest.class
+com\skillora\course\GlobalExceptionHandlerTest.class
+com\skillora\course\service\CourseServiceImplTest.class
+com\skillora\course\CourseServiceApplicationTests.class
+com\skillora\course\service\LessonServiceImplTest.class
+com\skillora\course\service\ResourceServiceImplTest.class
+com\skillora\course\api\CourseControllerTest.class
+com\skillora\course\api\LessonControllerTest.class
+com\skillora\course\CourseMapperTest.class
+com\skillora\course\GlobalExceptionHandlerTest$TestController.class
+com\skillora\course\event\PaymentSucceededListenerTest.class
+com\skillora\course\api\SecurityConfigTest.class
+com\skillora\course\CourseRepositoryTest.class
+com\skillora\course\api\ResourceControllerTest.class
+com\skillora\course\service\CourseAccessPolicyTest.class
