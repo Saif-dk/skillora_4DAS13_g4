@@ -14,6 +14,7 @@ microservices, and finally the gateway.
 | `course-service/` | Courses and learning resources API | 8085 |
 | `user-service/` | User and authentication API | 8086 |
 | `complaint-service/` | Complaints API | 8087 |
+| `forum-service/` | Forum posts, comments, and categories API | 8088 |
 
 ## Useful URLs
 

@@ -25,13 +25,15 @@ on the same gateway origin instead of calling a service port directly:
 | Payment | `/api/payments/v3/api-docs` |
 | Course | `/api/course/v3/api-docs` |
 | Classe | `/api/classe/v3/api-docs` |
+| Forum | `/docs/forum/v3/api-docs` |
 
 Business API requests are routed to their Eureka service IDs. Course endpoints
 use `/api/v1/courses/**` and `/api/v1/resources/**`; classe endpoints use
 `/api/v1/classes/**`, `/api/v1/enrollments/**`, and `/api/v1/sessions/**`.
 Examen endpoints use `/api/examens/**` and `/api/questions/**`; payment
 endpoints use `/api/payments/**`, `/api/invoices/**`, and
-`/api/dev/payments/**`. Complaint and user routes are also configured in
+`/api/dev/payments/**`. Forum endpoints use `/api/v1/forum/**` and
+`/api/v1/admin/forum/**`. Complaint and user routes are also configured in
 `src/main/resources/application.properties`.
 
 ## Starting locally
