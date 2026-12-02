@@ -1,0 +1,14 @@
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\api\CourseControllerTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\api\LessonControllerTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\api\ResourceControllerTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\api\SecurityConfigTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\CourseMapperTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\CourseRepositoryTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\CourseServiceApplicationTests.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\event\CourseEventPublisherTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\event\PaymentSucceededListenerTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\GlobalExceptionHandlerTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\service\CourseAccessPolicyTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\service\CourseServiceImplTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\service\LessonServiceImplTest.java
+C:\Users\admin\Desktop\SKILLORA\Backend\course-service\src\test\java\com\skillora\course\service\ResourceServiceImplTest.java
