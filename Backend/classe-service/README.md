@@ -6,10 +6,7 @@ Il gère les classes, leurs séances et les inscriptions, et consomme les évén
 ## Démarrage
 
 ```bash
-docker run -d --name mysql-classe -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8
-docker run -d --name rabbit -p 5672:5672 -p 15672:15672 rabbitmq:3-management
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
+
 
 - API : `http://localhost:8083/api/v1`
 - Swagger UI : `http://localhost:8083/swagger-ui.html`

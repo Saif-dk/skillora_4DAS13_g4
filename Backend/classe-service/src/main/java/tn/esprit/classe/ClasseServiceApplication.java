@@ -11,5 +11,4 @@ public class ClasseServiceApplication {
     public static void main(String[] args) {
         SpringApplication.run(ClasseServiceApplication.class, args);
     }
-
 }
