@@ -1,0 +1,72 @@
+# ==========================================
+# SERVICE
+# ==========================================
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: payment-service            # name registered in Eureka (used by the gateway: lb://payment-service)
+
+  # ==========================================
+  # POSTGRESQL
+  # ==========================================
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/payment_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate             # schema is owned by Flyway (db/migration)
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+# ==========================================
+# EUREKA REGISTRATION (same server as the other microservices)
+# ==========================================
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://eureka:eureka123@localhost:8761/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: true
+
+# ==========================================
+# ACTUATOR
+# ==========================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: payment
+    version: 1.0.0
+    description: Microservice de gestion des paiements
+
+# ==========================================
+# PAYMENT SETTINGS
+# ==========================================
+payment:
+  provider: ${PAYMENT_PROVIDER:simulated}
+  currency: ${PAYMENT_CURRENCY:EUR}
+  webhook-secret: ${PAYMENT_WEBHOOK_SECRET:change-me}
+  checkout-base-url: ${PAYMENT_CHECKOUT_URL:http://localhost:4200/checkout}
+  pending-expiry-minutes: 30
+  expiry-check-interval-ms: 60000

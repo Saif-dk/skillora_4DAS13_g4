@@ -1,0 +1,5 @@
+# Activate with: --spring.profiles.active=dev
+# Enables the dev-only simulator endpoint (POST /api/dev/payments/{reference}/simulate)
+logging:
+  level:
+    tn.esprit.skillora.payment: DEBUG
