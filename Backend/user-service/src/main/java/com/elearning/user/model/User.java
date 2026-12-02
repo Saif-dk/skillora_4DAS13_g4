@@ -30,7 +30,8 @@ public class User {
 
     private String roleId;
 
-    private String status;
+    private UserStatus status;
 
     private Instant createdAt;
+    private Instant updatedAt;
 }
