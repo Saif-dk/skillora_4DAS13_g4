@@ -11,26 +11,27 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "Données d'inscription d'un nouvel utilisateur")
 public class RegisterRequest {
 
-    @NotBlank
-    @Schema(example = "Ali")
+    @NotBlank(message = "Le prénom est obligatoire")
+    @Schema(description = "Prénom de l'utilisateur", example = "Yassine")
     private String firstName;
 
-    @NotBlank
-    @Schema(example = "Ben Salah")
+    @NotBlank(message = "Le nom de famille est obligatoire")
+    @Schema(description = "Nom de famille de l'utilisateur", example = "Ben Ali")
     private String lastName;
 
-    @NotBlank
-    @Email
-    @Schema(example = "ali@esprit.tn")
+    @NotBlank(message = "L'email est obligatoire")
+    @Email(message = "Format d'email invalide")
+    @Schema(description = "Adresse email unique", example = "etudiant1@test.com")
     private String email;
 
-    @NotBlank
-    @Size(min = 8)
-    @Schema(example = "Password123")
+    @NotBlank(message = "Le mot de passe est obligatoire")
+    @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
+    @Schema(description = "Mot de passe (minimum 8 caractères)", example = "Test1234!")
     private String password;
 
-    @Schema(example = "STUDENT")
+    @Schema(description = "Rôle souhaité : STUDENT (par défaut) ou TEACHER", example = "STUDENT")
     private String role;
 }

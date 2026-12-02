@@ -2,6 +2,7 @@ package com.elearning.user.config;
 
 import com.elearning.user.model.Role;
 import com.elearning.user.model.User;
+import com.elearning.user.model.UserStatus;
 import com.elearning.user.repository.RoleRepository;
 import com.elearning.user.repository.UserRepository;
 import org.slf4j.Logger;
@@ -40,14 +41,16 @@ public class DataInitializer implements CommandLineRunner {
             Role adminRole = roleRepository.findByName("ADMIN")
                     .orElseThrow(() -> new IllegalStateException("ADMIN role not found"));
 
+            Instant now = Instant.now();
             User admin = User.builder()
                     .firstName("Admin")
                     .lastName("Skillora")
                     .email(adminEmail)
                     .passwordHash(passwordEncoder.encode("Admin123!"))
                     .roleId(adminRole.getId())
-                    .status("ACTIVE")
-                    .createdAt(Instant.now())
+                    .status(UserStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
                     .build();
 
             userRepository.save(admin);

@@ -10,7 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -21,24 +25,60 @@ public class ComplaintService {
     private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
     private final ComplaintRepository complaintRepository;
+    private final ComplaintReplyRepository replyRepository;
     private final ComplaintCategoryRepository categoryRepository;
     private final ComplaintStatusRepository statusRepository;
 
     public ComplaintService(ComplaintRepository complaintRepository,
+                            ComplaintReplyRepository replyRepository,
                             ComplaintCategoryRepository categoryRepository,
                             ComplaintStatusRepository statusRepository) {
         this.complaintRepository = complaintRepository;
+        this.replyRepository = replyRepository;
         this.categoryRepository = categoryRepository;
         this.statusRepository = statusRepository;
     }
 
-    // ─── Reference Data ─────────────────────────────────────────────────────────
+    // ─── Reference Data & Categories CRUD ───────────────────────────────────────
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll().stream()
                 .map(c -> new CategoryResponse(c.getId(), c.getLibelle()))
                 .collect(Collectors.toList());
+    }
+
+    public CategoryResponse createCategory(CategoryRequest request) {
+        String name = request.name().trim();
+        if (categoryRepository.existsByLibelleIgnoreCase(name)) {
+            throw new ConflictException("Une catégorie avec ce nom existe déjà : " + name);
+        }
+        ComplaintCategory category = ComplaintCategory.builder()
+                .libelle(name)
+                .build();
+        ComplaintCategory saved = categoryRepository.save(category);
+        return new CategoryResponse(saved.getId(), saved.getLibelle());
+    }
+
+    public CategoryResponse updateCategory(String id, CategoryRequest request) {
+        ComplaintCategory category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + id));
+        String name = request.name().trim();
+        if (categoryRepository.existsByLibelleIgnoreCaseAndIdNot(name, id)) {
+            throw new ConflictException("Une catégorie avec ce nom existe déjà : " + name);
+        }
+        category.setLibelle(name);
+        ComplaintCategory saved = categoryRepository.save(category);
+        return new CategoryResponse(saved.getId(), saved.getLibelle());
+    }
+
+    public void deleteCategory(String id) {
+        ComplaintCategory category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + id));
+        if (complaintRepository.existsByCategoryId(id)) {
+            throw new ConflictException("Impossible de supprimer cette catégorie : elle est utilisée par au moins une réclamation.");
+        }
+        categoryRepository.delete(category);
     }
 
     @Transactional(readOnly = true)
@@ -61,15 +101,16 @@ public class ComplaintService {
         ComplaintStatus openStatus = statusRepository.findByLibelle("OPEN")
                 .orElseThrow(() -> new ResourceNotFoundException("Statut OPEN introuvable. Veuillez initialiser les données."));
 
+        Instant now = Instant.now();
         Complaint complaint = Complaint.builder()
                 .reference(generateReference())
                 .requesterId(authUser.userId())
-                .subject(request.subject())
-                .description(request.description())
+                .subject(request.subject().trim())
+                .description(request.description().trim())
                 .category(category)
                 .status(openStatus)
-                .createdAt(Instant.now())
-                .updatedAt(Instant.now())
+                .createdAt(now)
+                .updatedAt(now)
                 .build();
 
         Complaint saved = complaintRepository.save(complaint);
@@ -82,8 +123,8 @@ public class ComplaintService {
     public List<ComplaintResponse> getComplaints(AuthUser authUser, String statusFilter) {
         List<Complaint> complaints;
 
-        if (statusFilter != null) {
-            ComplaintStatus status = statusRepository.findByLibelle(statusFilter.toUpperCase())
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            ComplaintStatus status = statusRepository.findByLibelle(statusFilter.trim().toUpperCase())
                     .orElseThrow(() -> new BadRequestException("Statut de filtre inconnu : " + statusFilter));
 
             if ("ADMIN".equals(authUser.role())) {
@@ -113,7 +154,62 @@ public class ComplaintService {
         return toComplaintResponse(complaint);
     }
 
-    // ─── Add Reply ────────────────────────────────────────────────────────────────
+    // ─── Update Complaint (Owner only, OPEN only) ────────────────────────────────
+
+    public ComplaintResponse updateComplaint(String id, UpdateComplaintRequest request, AuthUser authUser) {
+        Complaint complaint = findComplaintById(id);
+
+        if (!complaint.getRequesterId().equals(authUser.userId())) {
+            throw new ForbiddenOperationException("Seul le propriétaire peut modifier cette réclamation.");
+        }
+
+        String currentStatus = complaint.getStatus().getLibelle();
+        if (!"OPEN".equals(currentStatus)) {
+            throw new ConflictException("La réclamation ne peut être modifiée que si son statut est OPEN (statut actuel : " + currentStatus + ").");
+        }
+
+        ComplaintCategory category = categoryRepository.findById(request.categoryId().toString())
+                .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + request.categoryId()));
+
+        complaint.setSubject(request.subject().trim());
+        complaint.setDescription(request.description().trim());
+        complaint.setCategory(category);
+        complaint.setUpdatedAt(Instant.now());
+
+        return toComplaintResponse(complaintRepository.save(complaint));
+    }
+
+    // ─── Delete Complaint (Owner if OPEN, ADMIN always) ──────────────────────────
+
+    public void deleteComplaint(String id, AuthUser authUser) {
+        Complaint complaint = findComplaintById(id);
+        boolean isOwner = complaint.getRequesterId().equals(authUser.userId());
+        boolean isAdmin = "ADMIN".equals(authUser.role());
+
+        if (!isOwner && !isAdmin) {
+            throw new ForbiddenOperationException("Vous n'êtes pas autorisé à supprimer cette réclamation.");
+        }
+
+        String currentStatus = complaint.getStatus().getLibelle();
+        if (!isAdmin && !"OPEN".equals(currentStatus)) {
+            throw new ConflictException("Vous ne pouvez supprimer une réclamation que si son statut est OPEN (statut actuel : " + currentStatus + ").");
+        }
+
+        complaintRepository.delete(complaint);
+    }
+
+    // ─── Replies ──────────────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<ReplyResponse> getReplies(String complaintId, AuthUser authUser) {
+        Complaint complaint = findComplaintById(complaintId);
+        checkOwnerOrAdmin(complaint, authUser);
+
+        return complaint.getReplies().stream()
+                .sorted(Comparator.comparing(ComplaintReply::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::toReplyResponse)
+                .collect(Collectors.toList());
+    }
 
     public ReplyResponse addReply(String complaintId, ReplyRequest request, AuthUser authUser) {
         Complaint complaint = findComplaintById(complaintId);
@@ -136,29 +232,96 @@ public class ComplaintService {
                     .orElseThrow(() -> new ResourceNotFoundException("Statut IN_PROGRESS introuvable."));
             complaint.setStatus(inProgress);
             complaint.setAssignedAdminId(authUser.userId());
-            complaint.setUpdatedAt(Instant.now());
         }
 
+        complaint.setUpdatedAt(Instant.now());
+        Complaint savedComplaint = complaintRepository.save(complaint);
+
         ComplaintReply reply = ComplaintReply.builder()
-                .complaint(complaint)
+                .complaint(savedComplaint)
                 .senderId(authUser.userId())
                 .senderRole(authUser.role())
-                .content(request.content())
+                .content(request.content().trim())
                 .createdAt(Instant.now())
                 .build();
 
-        complaint.getReplies().add(reply);
+        ComplaintReply savedReply = replyRepository.save(reply);
+        savedComplaint.getReplies().add(savedReply);
+
+        return toReplyResponse(savedReply);
+    }
+
+    public ReplyResponse updateReply(String complaintId, String replyId, ReplyRequest request, AuthUser authUser) {
+        Complaint complaint = findComplaintById(complaintId);
+        ComplaintReply reply = findReplyInComplaint(complaint, replyId);
+
+        if (!reply.getSenderId().equals(authUser.userId())) {
+            throw new ForbiddenOperationException("Seul l'auteur peut modifier cette réponse.");
+        }
+
+        String currentStatus = complaint.getStatus().getLibelle();
+        if ("ACCEPTED".equals(currentStatus) || "REJECTED".equals(currentStatus)) {
+            throw new ConflictException("Impossible de modifier une réponse : la réclamation est déjà " + currentStatus + ".");
+        }
+
+        reply.setContent(request.content().trim());
+        complaint.setUpdatedAt(Instant.now());
         complaintRepository.save(complaint);
 
         return toReplyResponse(reply);
     }
 
-    // ─── Admin: Update Status ─────────────────────────────────────────────────────
+    public void deleteReply(String complaintId, String replyId, AuthUser authUser) {
+        Complaint complaint = findComplaintById(complaintId);
+        ComplaintReply reply = findReplyInComplaint(complaint, replyId);
+
+        boolean isAuthor = reply.getSenderId().equals(authUser.userId());
+        boolean isAdmin = "ADMIN".equals(authUser.role());
+
+        if (!isAuthor && !isAdmin) {
+            throw new ForbiddenOperationException("Vous n'êtes pas autorisé à supprimer cette réponse.");
+        }
+
+        complaint.getReplies().remove(reply);
+        complaint.setUpdatedAt(Instant.now());
+        complaintRepository.save(complaint);
+    }
+
+    // ─── Admin: List, Assign, Status, Stats ──────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<ComplaintResponse> getAdminComplaints(String statusFilter, UUID categoryId, String query) {
+        String normalizedStatus = null;
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            ComplaintStatus status = statusRepository.findByLibelle(statusFilter.trim().toUpperCase())
+                    .orElseThrow(() -> new BadRequestException("Statut de filtre inconnu : " + statusFilter));
+            normalizedStatus = status.getLibelle();
+        }
+
+        String targetCategoryId = null;
+        if (categoryId != null) {
+            ComplaintCategory category = categoryRepository.findById(categoryId.toString())
+                    .orElseThrow(() -> new BadRequestException("Catégorie de filtre inconnue : " + categoryId));
+            targetCategoryId = category.getId();
+        }
+
+        String normalizedQuery = (query != null && !query.isBlank()) ? query.trim().toLowerCase() : null;
+
+        final String finalStatus = normalizedStatus;
+        final String finalCategoryId = targetCategoryId;
+
+        return complaintRepository.findAll().stream()
+                .filter(c -> finalStatus == null || (c.getStatus() != null && finalStatus.equals(c.getStatus().getLibelle())))
+                .filter(c -> finalCategoryId == null || (c.getCategory() != null && finalCategoryId.equals(c.getCategory().getId())))
+                .filter(c -> normalizedQuery == null || (c.getSubject() != null && c.getSubject().toLowerCase().contains(normalizedQuery)))
+                .map(this::toComplaintResponse)
+                .collect(Collectors.toList());
+    }
 
     public ComplaintResponse updateStatus(String complaintId, UpdateStatusRequest request, AuthUser authUser) {
         Complaint complaint = findComplaintById(complaintId);
 
-        String newStatusLabel = request.status().toUpperCase();
+        String newStatusLabel = request.status().trim().toUpperCase();
         if ("OPEN".equals(newStatusLabel) || (!List.of("IN_PROGRESS", "ACCEPTED", "REJECTED").contains(newStatusLabel))) {
             throw new BadRequestException("Statut invalide : '" + request.status() + "'. Valeurs acceptées : IN_PROGRESS, ACCEPTED, REJECTED.");
         }
@@ -178,11 +341,59 @@ public class ComplaintService {
         return toComplaintResponse(complaintRepository.save(complaint));
     }
 
+    public ComplaintResponse assignComplaint(String complaintId, AuthUser authUser) {
+        Complaint complaint = findComplaintById(complaintId);
+
+        String currentStatus = complaint.getStatus().getLibelle();
+        if ("ACCEPTED".equals(currentStatus) || "REJECTED".equals(currentStatus)) {
+            throw new ConflictException("Impossible d'assigner une réclamation déjà clôturée avec le statut " + currentStatus + ".");
+        }
+
+        complaint.setAssignedAdminId(authUser.userId());
+        complaint.setUpdatedAt(Instant.now());
+
+        return toComplaintResponse(complaintRepository.save(complaint));
+    }
+
+    @Transactional(readOnly = true)
+    public ComplaintStatsResponse getStats() {
+        List<Complaint> all = complaintRepository.findAll();
+
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (ComplaintStatus status : statusRepository.findAll()) {
+            byStatus.put(status.getLibelle(), 0L);
+        }
+        for (Complaint c : all) {
+            if (c.getStatus() != null) {
+                byStatus.merge(c.getStatus().getLibelle(), 1L, Long::sum);
+            }
+        }
+
+        Map<String, Long> byCategory = new LinkedHashMap<>();
+        for (ComplaintCategory category : categoryRepository.findAll()) {
+            byCategory.put(category.getLibelle(), 0L);
+        }
+        for (Complaint c : all) {
+            if (c.getCategory() != null) {
+                byCategory.merge(c.getCategory().getLibelle(), 1L, Long::sum);
+            }
+        }
+
+        return new ComplaintStatsResponse(all.size(), byStatus, byCategory);
+    }
+
     // ─── Helpers ──────────────────────────────────────────────────────────────────
 
     private Complaint findComplaintById(String id) {
         return complaintRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Réclamation introuvable : " + id));
+    }
+
+    private ComplaintReply findReplyInComplaint(Complaint complaint, String replyId) {
+        return complaint.getReplies().stream()
+                .filter(r -> r.getId().equals(replyId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Réponse introuvable : " + replyId));
     }
 
     private void checkOwnerOrAdmin(Complaint complaint, AuthUser authUser) {
