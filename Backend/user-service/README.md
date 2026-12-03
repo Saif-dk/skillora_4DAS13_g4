@@ -83,13 +83,15 @@ Fichier : `src/main/resources/application.properties`
 |---|---|---|
 | `spring.application.name` | `USER-SERVICE` | Nom d'enregistrement dans Eureka |
 | `server.port` | `8086` | Port d'écoute HTTP |
-| `spring.data.mongodb.uri` | `mongodb://localhost:27017/elearning_users` | URI de connexion MongoDB |
+| `spring.data.mongodb.uri` | `mongodb://localhost:27017/elearning_users?serverSelectionTimeoutMS=2000&connectTimeoutMS=2000` | URI de connexion MongoDB (avec timeouts courts de 2 s) |
 | `spring.data.mongodb.auto-index-creation` | `true` | Crée automatiquement les index (`@Indexed`) |
 | `eureka.client.service-url.defaultZone` | `http://localhost:8761/eureka` | URL du serveur Eureka |
 | `eureka.instance.prefer-ip-address` | `true` | Enregistre l'IP plutôt que le hostname |
+| `eureka.client.healthcheck.enabled` | `true` | Synchronise le statut Eureka avec Actuator Health |
 | `app.jwt.secret` | `ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!` | **Clé HMAC-SHA256 — à changer en production** |
 | `app.jwt.expiration-ms` | `86400000` | Durée de validité du token (24 h) |
-| `management.endpoints.web.exposure.include` | `health,info` | Endpoints Actuator exposés |
+| `management.endpoints.web.exposure.include` | `health,info,metrics` | Endpoints Actuator exposés |
+| `management.endpoint.health.show-details` | `always` | Affiche le détail des composants dans `/actuator/health` |
 
 > **Remarque :** `app.jwt.secret` doit être **identique** dans user-service, complaint-service et forum-service.
 
@@ -354,9 +356,26 @@ curl -X GET http://localhost:8086/api/v1/admin/users ^
 | Point | Comment vérifier |
 |---|---|
 | Eureka | `http://localhost:8761` → voir `USER-SERVICE` dans la liste |
-| Actuator health | `GET http://localhost:8086/actuator/health` → `{"status":"UP"}` |
+| Actuator health | `GET http://localhost:8086/actuator/health` → `{"status":"UP", ...}` |
+| Actuator info | `GET http://localhost:8086/actuator/info` → métadonnées de l'application |
 | MongoDB Compass | Base `elearning_users` → collections `roles` (3 docs) et `users` (1 doc admin) |
 | passwordHash | Doit commencer par `$2a$` (BCrypt) |
+
+---
+
+## Supervision
+
+Le service expose les endpoints Spring Boot Actuator suivants (accessibles sans JWT) :
+
+- **`GET /actuator/health`** : état global du service et détail des composants (`mongo`, `diskSpace`, `ping`, etc. grâce à `management.endpoint.health.show-details=always`).
+- **`GET /actuator/info`** : informations sur le microservice (`info.app.name`, `info.app.version`, `info.app.description`).
+- **`GET /actuator/metrics`** : métriques JVM, HTTP et système.
+
+### Comportement UP / DOWN et synchronisation Eureka
+
+- **Base MongoDB active :** `/actuator/health` répond `200 OK` avec `"status": "UP"` (composant `mongo` à `UP`). Eureka affiche l'instance `USER-SERVICE` en statut **`UP`**.
+- **Panne de MongoDB :** grâce aux timeouts courts (`serverSelectionTimeoutMS=2000`, `connectTimeoutMS=2000`), `/actuator/health` détecte rapidement l'indisponibilité et répond `503 Service Unavailable` avec `"status": "DOWN"` et le composant `mongo` à `"DOWN"`. Avec `eureka.client.healthcheck.enabled=true` (réplication toutes les 5 s), Eureka bascule automatiquement l'instance vers **`DOWN`**. Les appels métier renvoient une réponse JSON **`503`** (`Service temporairement indisponible : base de données injoignable`).
+- **Redémarrage de MongoDB :** dès que MongoDB redevient joignable, `/actuator/health` repasse à **`UP`** (`200 OK`) et Eureka remet automatiquement l'instance à **`UP`** en quelques secondes, **sans redémarrer `user-service`**.
 
 ---
 
@@ -379,6 +398,7 @@ curl -X GET http://localhost:8086/api/v1/admin/users ^
 | `403` | Rôle insuffisant |
 | `404` | Ressource introuvable |
 | `409` | Email déjà utilisé |
+| `503` | Base de données MongoDB injoignable |
 
 ---
 
