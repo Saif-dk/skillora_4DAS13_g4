@@ -1,9 +1,12 @@
 package com.elearning.complaint.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.hibernate.exception.JDBCConnectionException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -72,5 +75,16 @@ public class GlobalExceptionHandler {
         String message = "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildBody(HttpStatus.BAD_REQUEST, "Bad Request", message, req.getRequestURI()));
+    }
+
+    @ExceptionHandler({
+            DataAccessResourceFailureException.class,
+            CannotCreateTransactionException.class,
+            JDBCConnectionException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleDatabaseUnavailable(RuntimeException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(buildBody(HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                        "Service temporairement indisponible : base de données injoignable", req.getRequestURI()));
     }
 }
