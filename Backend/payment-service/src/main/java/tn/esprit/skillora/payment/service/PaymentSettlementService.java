@@ -4,13 +4,16 @@ import tn.esprit.skillora.payment.domain.Payment;
 import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.dto.ProviderOutcome;
 import tn.esprit.skillora.payment.exception.BadRequestException;
+import tn.esprit.skillora.payment.messaging.PaymentSucceededDomainEvent;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Applies the final outcome of a payment (success / failure) atomically:
@@ -24,10 +27,13 @@ public class PaymentSettlementService {
 
     private final PaymentRepository payments;
     private final InvoiceService invoiceService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public PaymentSettlementService(PaymentRepository payments, InvoiceService invoiceService) {
+    public PaymentSettlementService(PaymentRepository payments, InvoiceService invoiceService,
+                                    ApplicationEventPublisher eventPublisher) {
         this.payments = payments;
         this.invoiceService = invoiceService;
+        this.eventPublisher = eventPublisher;
     }
 
     /** Handles the provider confirmation (webhook). Idempotent: replays are ignored. */
@@ -55,6 +61,15 @@ public class PaymentSettlementService {
             payment.setPaymentDate(Instant.now());
             payments.save(payment);
             invoiceService.issueFor(payment);
+            eventPublisher.publishEvent(new PaymentSucceededDomainEvent(
+                    UUID.randomUUID().toString(),
+                    payment.getId(),
+                    payment.getEnrollmentId(),
+                    payment.getStudentId(),
+                    payment.getCourseId(),
+                    payment.getAmount(),
+                    payment.getCurrency(),
+                    payment.getPaymentDate()));
         } else {
             fail(payment, reason == null || reason.isBlank() ? "Payment declined by the provider" : reason);
         }

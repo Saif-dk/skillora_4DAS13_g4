@@ -15,6 +15,6 @@ public class OpenApiConfig {
     public OpenAPI examenServiceOpenAPI() {
         return new OpenAPI()
                 .info(new Info().title("Examen Service API").version("1.0"))
-                .servers(List.of(new Server().url("/").description("Current server")));
+                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")));
     }
 }

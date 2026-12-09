@@ -15,6 +15,6 @@ public class OpenApiConfig {
     public OpenAPI classeServiceOpenAPI() {
         return new OpenAPI()
                 .info(new Info().title("Skillora Classe Service API").version("v1"))
-                .servers(List.of(new Server().url("/").description("Current server")));
+                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")));
     }
 }

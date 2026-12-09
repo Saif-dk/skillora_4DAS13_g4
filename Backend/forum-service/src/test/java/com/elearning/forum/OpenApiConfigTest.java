@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OpenApiConfigTest {
 
     @Test
-    void configuresGatewayRelativeServerAndBearerAuthentication() {
+    void configuresGatewayServerAndBearerAuthentication() {
         OpenAPI openAPI = new OpenApiConfig().forumOpenAPI();
 
-        assertEquals("/", openAPI.getServers().get(0).getUrl());
+        assertEquals("http://localhost:8089", openAPI.getServers().get(0).getUrl());
         assertEquals(
                 "bearer",
                 openAPI.getComponents().getSecuritySchemes().get("bearerAuth").getScheme()

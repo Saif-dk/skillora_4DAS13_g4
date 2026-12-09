@@ -5,6 +5,8 @@ import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.dto.ProviderOutcome;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
+import tn.esprit.skillora.payment.messaging.PaymentSucceededDomainEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,6 +31,7 @@ class PaymentSettlementServiceTest {
 
     @Mock PaymentRepository payments;
     @Mock InvoiceService invoiceService;
+    @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks PaymentSettlementService service;
 
     private Payment payment(PaymentStatus status) {
@@ -53,6 +56,7 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.SUCCESS, p.getStatus());
         assertNotNull(p.getPaymentDate());
         verify(invoiceService).issueFor(p);
+        verify(eventPublisher).publishEvent(any(PaymentSucceededDomainEvent.class));
     }
 
     @Test
@@ -63,6 +67,7 @@ class PaymentSettlementServiceTest {
         service.settle("REF", ProviderOutcome.SUCCESS, null);
 
         verifyNoInteractions(invoiceService);
+        verifyNoInteractions(eventPublisher);
         verify(payments, never()).save(any(Payment.class));
     }
 
@@ -76,6 +81,7 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.FAILED, p.getStatus());
         assertEquals("Card declined", p.getFailureReason());
         verifyNoInteractions(invoiceService);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

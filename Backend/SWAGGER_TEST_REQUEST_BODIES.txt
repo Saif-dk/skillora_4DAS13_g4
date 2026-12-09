@@ -1,0 +1,563 @@
+SKILLORA SWAGGER TEST GUIDE
+==========================
+
+Swagger UI: http://localhost:8089/swagger-ui.html
+Gateway base URL: http://localhost:8089
+
+Select the service from the Swagger dropdown, then use the method and path
+below. Replace {id}, {courseId}, {lessonId}, {paymentId}, etc. with IDs returned
+by earlier requests. GET and DELETE requests normally have no JSON body; those
+are marked "No body". Query string examples are shown separately.
+
+AUTHENTICATION
+--------------
+For protected endpoints, click Authorize in Swagger and paste a JWT issued by
+user-service (paste the token only, without "Bearer ").
+
+Register and log in with the User Service examples below to get a student token.
+Admin-only endpoints require a token for an existing ADMIN account; public
+registration only creates STUDENT or TEACHER accounts.
+
+All Payment business endpoints require a valid JWT. Payment refund request
+endpoints additionally require their specified STUDENT or ADMIN role. The
+Payment provider webhook is the exception: it authenticates using its HMAC
+signature, not a JWT. Swagger UI and Actuator health/docs remain public.
+
+USER SERVICE
+------------
+
+POST /api/v1/auth/register
+{
+  "firstName": "Samira",
+  "lastName": "Test",
+  "email": "samira.test@example.com",
+  "password": "Test1234!",
+  "role": "STUDENT"
+}
+
+POST /api/v1/auth/login
+{
+  "email": "samira.test@example.com",
+  "password": "Test1234!"
+}
+Use the returned token with Authorize for protected requests.
+
+GET /api/v1/users/me
+No body. Requires authentication.
+
+PUT /api/v1/users/me
+{
+  "firstName": "Samira",
+  "lastName": "Updated"
+}
+Requires authentication.
+
+PUT /api/v1/users/me/password
+{
+  "currentPassword": "Test1234!",
+  "newPassword": "NewTest1234!"
+}
+Requires authentication.
+
+DELETE /api/v1/users/me
+No body. Requires authentication; deletes the signed-in account.
+
+GET /api/v1/admin/users
+No body. Optional query parameters: role=STUDENT, status=ACTIVE, q=samira.
+Requires ADMIN.
+
+GET /api/v1/admin/users/{id}
+No body. Use the user's ID returned by the API. Requires ADMIN.
+
+PUT /api/v1/admin/users/{id}
+{
+  "firstName": "Samira",
+  "lastName": "Test",
+  "role": "TEACHER"
+}
+Requires ADMIN. Supported role values for this update are STUDENT and TEACHER.
+
+PATCH /api/v1/admin/users/{id}/activate
+No body. Requires ADMIN.
+
+PATCH /api/v1/admin/users/{id}/deactivate
+No body. Requires ADMIN.
+
+DELETE /api/v1/admin/users/{id}
+No body. Requires ADMIN.
+
+COURSE SERVICE
+--------------
+
+POST /api/v1/courses
+{
+  "title": "Introduction to Java",
+  "description": "A beginner course for Java programming.",
+  "category": "Programming",
+  "level": "Beginner",
+  "status": "DRAFT",
+  "price": 49.99
+}
+
+GET /api/v1/courses
+No body. Optional query parameters: search=Java, status=PUBLISHED,
+page=0, size=10. CourseStatus values: DRAFT, PUBLISHED, ARCHIVED.
+
+GET /api/v1/courses/{id}
+No body.
+
+PUT /api/v1/courses/{id}
+{
+  "title": "Introduction to Java - Updated",
+  "description": "Updated course description.",
+  "category": "Programming",
+  "level": "Beginner",
+  "status": "DRAFT",
+  "price": 59.99
+}
+
+PATCH /api/v1/courses/{id}/publish
+No body.
+
+PATCH /api/v1/courses/{id}/unpublish
+No body.
+
+DELETE /api/v1/courses/{id}
+No body.
+
+GET /api/v1/courses/{courseId}/lessons
+No body.
+
+POST /api/v1/courses/{courseId}/lessons
+{
+  "title": "Variables and types",
+  "content": "Learn about Java variables and primitive types.",
+  "position": 1
+}
+
+PUT /api/v1/lessons/{lessonId}
+{
+  "title": "Variables and types - Updated",
+  "content": "Updated lesson content.",
+  "position": 1
+}
+
+PATCH /api/v1/lessons/{lessonId}/reorder
+No JSON body. Query parameter example: position=2.
+
+DELETE /api/v1/lessons/{lessonId}
+No body.
+
+POST /api/v1/courses/{courseId}/resources
+{
+  "name": "Java course notes",
+  "type": "PDF",
+  "url": "https://example.com/java-notes.pdf",
+  "size": "2 MB"
+}
+ResourceType values: PDF, VIDEO, DOCUMENT, LINK. The courseId is taken from
+the path; do not send courseId or lessonId in this request body.
+
+POST /api/v1/lessons/{lessonId}/resources
+{
+  "name": "Lesson video",
+  "type": "VIDEO",
+  "url": "https://example.com/java-lesson.mp4",
+  "size": "18 MB"
+}
+The lessonId is taken from the path; do not send courseId or lessonId in body.
+
+POST /api/v1/courses/{courseId}/resources/upload
+Multipart form, not JSON. Required part: file. Optional parts: name, type
+(PDF, VIDEO, DOCUMENT, LINK), size.
+
+POST /api/v1/lessons/{lessonId}/resources/upload
+Multipart form, not JSON. Required part: file. Optional parts: name, type,
+size.
+
+GET /api/v1/resources/{id}
+No body.
+
+DELETE /api/v1/resources/{id}
+No body.
+
+GET /api/v1/internal/courses/{id}
+No body. Internal service endpoint; use only if testing internal APIs.
+
+CLASSE SERVICE
+--------------
+
+POST /api/v1/classes
+{
+  "name": "Java Evening Class",
+  "description": "Monday and Wednesday sessions",
+  "courseId": 1,
+  "instructorId": 1,
+  "capacity": 20
+}
+Use an existing courseId and instructorId where the service validates them.
+
+GET /api/v1/classes
+No body. Optional query parameters: courseId=1, instructorId=1.
+
+GET /api/v1/classes/{id}
+No body.
+
+PUT /api/v1/classes/{id}
+{
+  "name": "Java Evening Class - Updated",
+  "description": "Updated class details",
+  "courseId": 1,
+  "instructorId": 1,
+  "capacity": 20
+}
+
+DELETE /api/v1/classes/{id}
+No body.
+
+POST /api/v1/classes/{classId}/enrollments
+{
+  "studentId": 1
+}
+
+GET /api/v1/classes/{classId}/enrollments
+No body.
+
+GET /api/v1/enrollments
+No body. Required query parameter: studentId=1.
+
+DELETE /api/v1/enrollments/{id}
+No body.
+
+POST /api/v1/classes/{classId}/sessions
+{
+  "title": "Java lesson 1",
+  "startDate": "2027-01-15T10:00:00",
+  "endDate": "2027-01-15T11:30:00",
+  "meetingLink": "https://meet.example.com/java-1"
+}
+Use LocalDateTime values in YYYY-MM-DDTHH:mm:ss format.
+
+GET /api/v1/classes/{classId}/sessions
+No body.
+
+PUT /api/v1/sessions/{id}
+{
+  "title": "Java lesson 1 - Updated",
+  "startDate": "2027-01-15T10:00:00",
+  "endDate": "2027-01-15T11:30:00",
+  "meetingLink": "https://meet.example.com/java-1"
+}
+
+PATCH /api/v1/sessions/{id}/status
+{
+  "status": "PLANNED"
+}
+SessionStatus values: PLANNED, COMPLETED, CANCELLED.
+
+DELETE /api/v1/sessions/{id}
+No body.
+
+GET /api/v1/internal/enrollments/eligibility
+No body. Required query parameters: classId=1 and studentId=1. Internal endpoint.
+
+POST /api/v1/internal/dev/simulate-payment/{enrollmentId}
+No body. Development-only; requires the classe service dev profile.
+
+EXAMEN SERVICE
+--------------
+
+POST /api/examens
+{
+  "titre": "Java Fundamentals Exam",
+  "description": "Assessment for the introductory Java course.",
+  "dateExamen": "2027-01-15T10:00:00",
+  "duree": 60,
+  "courseId": "1",
+  "teacherId": "1"
+}
+dateExamen must be in the future.
+
+GET /api/examens
+No body. Optional query parameter: courseId=1.
+
+GET /api/examens/{id}
+No body.
+
+PUT /api/examens/{id}
+{
+  "titre": "Java Fundamentals Exam - Updated",
+  "description": "Updated assessment description.",
+  "dateExamen": "2027-01-16T10:00:00",
+  "duree": 75,
+  "courseId": "1",
+  "teacherId": "1"
+}
+
+PATCH /api/examens/{id}/publier
+No body.
+
+DELETE /api/examens/{id}
+No body.
+
+POST /api/examens/{id}/questions
+{
+  "enonce": "Which keyword declares a class in Java?",
+  "typeQuestion": "QCM",
+  "optionA": "class",
+  "optionB": "define",
+  "optionC": "struct",
+  "optionD": "object",
+  "bonneReponse": "A",
+  "points": 2
+}
+bonneReponse must be A, B, C, or D.
+
+GET /api/examens/{id}/questions
+No body.
+
+GET /api/questions/{id}
+No body.
+
+PUT /api/questions/{id}
+Use the same JSON body as POST /api/examens/{id}/questions.
+
+DELETE /api/questions/{id}
+No body.
+
+PAYMENT SERVICE
+---------------
+
+POST /api/payments
+{
+  "studentId": "replace-with-your-JWT-subject",
+  "studentName": "Demo Student",
+  "courseId": 9001,
+  "courseTitle": "Demo Course",
+  "enrollmentId": 101,
+  "amount": 49.99,
+  "currency": "EUR",
+  "paymentMethod": "CARD"
+}
+PaymentMethod values: CARD, BANK_TRANSFER. Do not send card numbers. The
+returned checkoutUrl is used to pay through the provider.
+For a student token, studentId must equal its subject (sub) claim. An ADMIN may
+initiate a payment for another student. courseId must refer to a published
+Course; amount must equal that Course's current price. Payment checks the Course
+synchronously through Eureka before creating the payment.
+
+GET /api/payments
+No body. ADMIN token required. Optional filters: status=PENDING,
+studentId=replace-with-student-id.
+Pagination examples: page=0&size=10&sort=createdAt,desc
+Use sort=property,direction; do not put JSON brackets or quotes in sort.
+
+GET /api/payments/{id}/status
+No body. Only the payment owner or an ADMIN token may access it.
+
+GET /api/payments/{id}
+No body. Only the payment owner or an ADMIN token may access it.
+
+GET /api/payments/{id}/invoice
+No body. Only the payment owner or an ADMIN token may access it.
+
+POST /api/payments/{id}/refund-requests
+{
+  "amount": 10.00,
+  "reason": "Partial refund requested for testing"
+}
+Requires a STUDENT token and the payment must belong to that student. The
+amount is optional; omit it to request the remaining refundable balance.
+
+GET /api/payments/{id}/refunds
+No body. Requires the payment owner's token or an ADMIN token.
+
+GET /api/invoices/{id}
+No body. Only the invoice owner or an ADMIN token may access it.
+
+GET /api/invoices
+No body. ADMIN token required. Omit studentId to list all invoices, or filter
+with studentId=replace-with-student-id. Pagination example:
+page=0&size=10&sort=issueDate,desc
+
+GET /api/invoices/{id}/download
+No body. Only the invoice owner or an ADMIN token may access it. Returns PDF.
+
+GET /api/refund-requests
+No body. ADMIN token required. Optional query:
+status=REQUESTED&page=0&size=20&sort=requestedAt,desc
+RefundStatus values: REQUESTED, COMPLETED, REJECTED, FAILED.
+
+GET /api/refund-requests/{id}
+No body. ADMIN token required.
+
+POST /api/refund-requests/{id}/approve
+No body. ADMIN token required.
+
+POST /api/refund-requests/{id}/reject
+{
+  "reason": "The request does not meet the refund policy"
+}
+ADMIN token required.
+
+POST /api/dev/payments/{reference}/simulate
+No body. Development-only. Optional query parameter: outcome=SUCCESS or FAILED.
+Use the transactionReference from the payment response.
+
+POST /api/payments/webhook
+{
+  "transactionReference": "SIM-replace-with-reference",
+  "status": "SUCCESS",
+  "reason": ""
+}
+Requires X-Payment-Signature containing the HMAC-SHA256 of the exact raw JSON
+body, using PAYMENT_WEBHOOK_SECRET. The secret itself is not the signature;
+changing whitespace or body content changes the signature. For manual Swagger
+testing, prefer the dev simulate endpoint above. Successful settlements also
+publish PaymentSucceeded asynchronously to Course and Classe through RabbitMQ;
+Classe activates the linked pending enrollment when an enrollmentId was sent.
+
+FORUM SERVICE
+-------------
+
+GET /api/v1/forum/categories
+No body.
+
+POST /api/v1/forum/categories
+{
+  "name": "Java",
+  "description": "Questions and discussions about Java programming"
+}
+Requires ADMIN. Create a category first and use its returned ID for posts.
+
+POST /api/v1/forum/posts
+{
+  "title": "How do I use interfaces?",
+  "content": "I am learning Java interfaces. Can someone share a simple example?",
+  "categoryId": "replace-with-category-id"
+}
+Requires a valid JWT.
+
+GET /api/v1/forum/posts
+No body. Optional query: page=0&size=10&categoryId=replace-with-category-id
+&search=interfaces.
+
+GET /api/v1/forum/posts/{id}
+No body.
+
+PUT /api/v1/forum/posts/{id}
+{
+  "title": "Updated title",
+  "content": "Updated post content."
+}
+
+DELETE /api/v1/forum/posts/{id}
+No body.
+
+POST /api/v1/forum/posts/{id}/like
+No body.
+
+POST /api/v1/forum/posts/{id}/comments
+{
+  "content": "Thanks, that example helped."
+}
+
+GET /api/v1/forum/posts/{id}/comments
+No body. Optional query: page=0&size=20.
+
+DELETE /api/v1/forum/comments/{commentId}
+No body.
+
+PATCH /api/v1/admin/forum/posts/{id}/pin
+{
+  "pinned": true
+}
+Requires ADMIN.
+
+PATCH /api/v1/admin/forum/posts/{id}/lock
+{
+  "locked": true
+}
+Requires ADMIN.
+
+COMPLAINT SERVICE
+-----------------
+
+GET /api/v1/complaint-categories
+No body. Use a returned category UUID when creating a complaint.
+
+POST /api/v1/complaint-categories
+{
+  "name": "BILLING"
+}
+Requires ADMIN.
+
+PUT /api/v1/complaint-categories/{id}
+{
+  "name": "BILLING"
+}
+Requires ADMIN.
+
+DELETE /api/v1/complaint-categories/{id}
+No body. Requires ADMIN.
+
+GET /api/v1/complaint-statuses
+No body.
+
+POST /api/v1/complaints
+{
+  "subject": "Payment completed but course is locked",
+  "description": "My payment succeeded, but I still cannot access the course.",
+  "categoryId": "replace-with-category-uuid"
+}
+Requires authentication. Get categoryId from GET /api/v1/complaint-categories.
+
+GET /api/v1/complaints
+No body. Optional query: status=OPEN.
+
+GET /api/v1/complaints/{id}
+No body.
+
+PUT /api/v1/complaints/{id}
+{
+  "subject": "Updated payment issue",
+  "description": "Additional details about the payment issue.",
+  "categoryId": "replace-with-category-uuid"
+}
+
+DELETE /api/v1/complaints/{id}
+No body.
+
+GET /api/v1/complaints/{id}/replies
+No body.
+
+POST /api/v1/complaints/{id}/replies
+{
+  "content": "Please provide the payment transaction reference."
+}
+
+PUT /api/v1/complaints/{id}/replies/{replyId}
+{
+  "content": "Updated reply text."
+}
+
+DELETE /api/v1/complaints/{id}/replies/{replyId}
+No body.
+
+GET /api/v1/admin/complaints
+No body. ADMIN token required. Optional query:
+status=OPEN&categoryId=replace-with-category-uuid&q=payment
+
+GET /api/v1/admin/complaints/stats
+No body. ADMIN token required.
+
+PATCH /api/v1/admin/complaints/{id}/assign
+No body. ADMIN token required; assigns the complaint to the signed-in admin.
+
+PATCH /api/v1/admin/complaints/{id}/status
+{
+  "status": "IN_PROGRESS"
+}
+ADMIN token required. Allowed target statuses: IN_PROGRESS, ACCEPTED, REJECTED.
+
+END OF GUIDE

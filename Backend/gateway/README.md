@@ -14,8 +14,8 @@ and serves a centralized Swagger UI.
 | Eureka dashboard | `http://localhost:8761` |
 
 Select a service in Swagger UI to view its OpenAPI document and try its API
-through the gateway. The documents use a relative server URL, so requests stay
-on the same gateway origin instead of calling a service port directly:
+through the gateway. The server selector displays `http://localhost:8089`, so
+requests go through the gateway instead of calling a service port directly:
 
 | Swagger entry | OpenAPI document |
 |---|---|

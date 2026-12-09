@@ -27,7 +27,7 @@ class PaymentSucceededListenerTest {
     void handlePaymentSucceededSavesProcessedEvent() {
         PaymentSucceededListener listener = new PaymentSucceededListener(processedEventRepository);
         PaymentSucceededEvent event = new PaymentSucceededEvent(
-                "evt-pay-1", 100L, 200L, 300L, 400L, new BigDecimal("49.90"), "EUR",
+                "evt-pay-1", 100L, 200L, "300", 400L, new BigDecimal("49.90"), "EUR",
                 LocalDateTime.of(2026, 11, 24, 10, 0));
         when(processedEventRepository.existsByEventId("evt-pay-1")).thenReturn(false);
 
@@ -45,7 +45,7 @@ class PaymentSucceededListenerTest {
     void handlePaymentSucceededIgnoresDuplicateEvent() {
         PaymentSucceededListener listener = new PaymentSucceededListener(processedEventRepository);
         PaymentSucceededEvent event = new PaymentSucceededEvent(
-                "evt-pay-dup", 100L, 200L, 300L, 400L, new BigDecimal("49.90"), "EUR",
+                "evt-pay-dup", 100L, 200L, "300", 400L, new BigDecimal("49.90"), "EUR",
                 LocalDateTime.of(2026, 11, 24, 10, 0));
         when(processedEventRepository.existsByEventId("evt-pay-dup")).thenReturn(true);
 

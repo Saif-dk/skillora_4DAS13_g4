@@ -30,7 +30,7 @@ public class DevController {
         PaymentData data = new PaymentData();
         data.setPaymentId("payment-" + UUID.randomUUID());
         data.setEnrollmentId(enrollmentId);
-        data.setStudentId(0L);
+        data.setStudentId("0");
         data.setAmount(new BigDecimal("150.00"));
         data.setCurrency("EUR");
 

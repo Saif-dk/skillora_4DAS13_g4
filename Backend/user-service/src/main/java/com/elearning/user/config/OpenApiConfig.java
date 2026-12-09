@@ -25,7 +25,7 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI openAPI() {
         return new OpenAPI()
-                .servers(List.of(new Server().url("/").description("Serveur courant")))
+                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")))
                 .info(new Info()
                         .title("User Service API")
                         .version("1.0")

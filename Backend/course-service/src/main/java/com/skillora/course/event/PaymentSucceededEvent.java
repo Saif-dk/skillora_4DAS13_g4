@@ -7,7 +7,7 @@ public record PaymentSucceededEvent(
         String eventId,
         Long paymentId,
         Long enrollmentId,
-        Long studentId,
+        String studentId,
         Long courseId,
         BigDecimal amount,
         String currency,

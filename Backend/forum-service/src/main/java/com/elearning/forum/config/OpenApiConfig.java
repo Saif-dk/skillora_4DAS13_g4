@@ -16,7 +16,7 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI forumOpenAPI() {
         return new OpenAPI()
-                .servers(List.of(new Server().url("/")))
+                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")))
                 .components(new Components().addSecuritySchemes(
                         "bearerAuth",
                         new SecurityScheme()

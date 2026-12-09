@@ -8,6 +8,12 @@ spring:
   application:
     name: payment-service            # name registered in Eureka (used by the gateway: lb://payment-service)
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
   # ==========================================
   # POSTGRESQL
   # ==========================================
@@ -66,7 +72,11 @@ info:
 payment:
   provider: ${PAYMENT_PROVIDER:simulated}
   currency: ${PAYMENT_CURRENCY:EUR}
-  webhook-secret: ${PAYMENT_WEBHOOK_SECRET:change-me}
+  webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev-only-9f2c7a4e81b6d305-local-webhook-secret}
   checkout-base-url: ${PAYMENT_CHECKOUT_URL:http://localhost:4200/checkout}
   pending-expiry-minutes: 30
   expiry-check-interval-ms: 60000
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!}

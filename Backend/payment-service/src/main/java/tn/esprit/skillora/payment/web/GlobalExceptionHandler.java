@@ -2,6 +2,7 @@ package tn.esprit.skillora.payment.web;
 
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.exception.ConflictException;
+import tn.esprit.skillora.payment.exception.DependencyUnavailableException;
 import tn.esprit.skillora.payment.exception.PaymentProviderException;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -43,6 +45,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail forbidden(AccessDeniedException e) {
+        return problem(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail integrity(DataIntegrityViolationException e) {
         log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
@@ -53,6 +60,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail provider(PaymentProviderException e) {
         log.error("Payment provider failure", e);
         return problem(HttpStatus.BAD_GATEWAY, "The payment provider could not process the request");
+    }
+
+    @ExceptionHandler(DependencyUnavailableException.class)
+    ProblemDetail dependencyUnavailable(DependencyUnavailableException e) {
+        log.error("Required service dependency is unavailable", e);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
     /** e.g. ?sort=doesNotExist */

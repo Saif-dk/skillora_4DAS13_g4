@@ -17,7 +17,7 @@ public class OpenApiConfig {
     public OpenAPI courseServiceOpenAPI() {
         return new OpenAPI()
                 .info(new Info().title("Skillora Course Service API").version("v1"))
-                .servers(List.of(new Server().url("/").description("Current server")))
+                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

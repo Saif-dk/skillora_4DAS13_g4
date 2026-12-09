@@ -4,8 +4,14 @@ import tn.esprit.skillora.payment.domain.Invoice;
 import tn.esprit.skillora.payment.domain.InvoiceStatus;
 import tn.esprit.skillora.payment.domain.Payment;
 import tn.esprit.skillora.payment.dto.InvoiceFile;
+import tn.esprit.skillora.payment.dto.InvoiceResponse;
+import tn.esprit.skillora.payment.dto.PageResponse;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
+import tn.esprit.skillora.payment.security.AuthUser;
+import tn.esprit.skillora.payment.security.PaymentAccessPolicy;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,9 +49,40 @@ public class InvoiceService {
     }
 
     @Transactional(readOnly = true)
-    public InvoiceFile download(Long invoiceId) {
+    public InvoiceFile download(Long invoiceId, AuthUser requester) {
+        Invoice invoice = findAndAuthorize(invoiceId, requester);
+        return new InvoiceFile(invoice.getInvoiceNumber() + ".pdf", pdfGenerator.generate(invoice));
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse getInvoice(Long invoiceId, AuthUser requester) {
+        Invoice invoice = findAndAuthorize(invoiceId, requester);
+        return InvoiceResponse.of(invoice);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceResponse> search(String studentId, Pageable pageable) {
+        Page<Invoice> invoicesPage = studentId == null || studentId.isBlank()
+                ? invoices.findAll(pageable)
+                : invoices.findByStudentId(studentId, pageable);
+        return PageResponse.of(invoicesPage, InvoiceResponse::of);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse getInvoiceByPayment(Long paymentId, AuthUser requester) {
+        Invoice invoice = invoices.findByPaymentId(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Invoice for payment " + paymentId + " not found"));
+        PaymentAccessPolicy.requireOwnerOrAdmin(invoice.getStudentId(), requester,
+                "You can only view your own invoice");
+        return InvoiceResponse.of(invoice);
+    }
+
+    private Invoice findAndAuthorize(Long invoiceId, AuthUser requester) {
         Invoice invoice = invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice " + invoiceId + " not found"));
-        return new InvoiceFile(invoice.getInvoiceNumber() + ".pdf", pdfGenerator.generate(invoice));
+        PaymentAccessPolicy.requireOwnerOrAdmin(invoice.getStudentId(), requester,
+                "You can only view your own invoice");
+        return invoice;
     }
 }
