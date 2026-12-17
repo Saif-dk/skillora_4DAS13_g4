@@ -7,12 +7,15 @@ import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.domain.Refund;
 import tn.esprit.skillora.payment.dto.RefundRequest;
 import tn.esprit.skillora.payment.dto.RefundResponse;
+import tn.esprit.skillora.payment.event.PaymentDomainEvent;
+import tn.esprit.skillora.payment.event.PaymentSucceededPayload;
 import tn.esprit.skillora.payment.exception.ConflictException;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
 import tn.esprit.skillora.payment.gateway.PaymentGateway;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import tn.esprit.skillora.payment.repository.RefundRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +30,18 @@ public class RefundService {
     private final RefundRepository refunds;
     private final InvoiceRepository invoices;
     private final PaymentGateway gateway;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public RefundService(PaymentRepository payments, RefundRepository refunds, InvoiceRepository invoices,
-                         PaymentGateway gateway) {
+    public RefundService(PaymentRepository payments,
+                         RefundRepository refunds,
+                         InvoiceRepository invoices,
+                         PaymentGateway gateway,
+                         ApplicationEventPublisher eventPublisher) {
         this.payments = payments;
         this.refunds = refunds;
         this.invoices = invoices;
         this.gateway = gateway;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -79,6 +87,19 @@ public class RefundService {
         if (fullyRefunded) {
             invoices.findByPaymentId(paymentId).ifPresent((Invoice invoice) -> invoice.setStatus(InvoiceStatus.REFUNDED));
         }
+
+        eventPublisher.publishEvent(new PaymentDomainEvent(
+                "payment.refunded",
+                new PaymentSucceededPayload(
+                        payment.getId(),
+                        payment.getEnrollmentId(),
+                        payment.getStudentId(),
+                        payment.getCourseId(),
+                        amount,
+                        payment.getCurrency(),
+                        refund.getRefundDate()
+                )
+        ));
 
         return RefundResponse.of(refund, payment.getStatus(), payment.getRefundedAmount());
     }

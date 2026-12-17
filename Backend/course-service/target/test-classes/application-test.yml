@@ -20,7 +20,9 @@ management:
     rabbit:
       enabled: false
 
+app:
+  jwt:
+    secret: skillora-course-service-test-secret-key-change-me-please
+
 jwt:
-  secret: skillora-course-service-test-secret-key-change-me-please
   expiration-ms: 86400000
-  issuer: skillora-user-service

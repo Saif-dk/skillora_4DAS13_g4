@@ -38,6 +38,12 @@ public record ComplaintResponse(
         Instant updatedAt,
 
         @Schema(description = "Liste des réponses triées par date croissante")
-        List<ReplyResponse> replies
+        List<ReplyResponse> replies,
+
+        @Schema(description = "Résumé de l'auteur (enrichi sur GET /{id}, null en mode dégradé ou sur les listes)")
+        AuthorSummary author,
+
+        @Schema(description = "Indique si user-service a répondu lors de l'enrichissement")
+        Boolean authorAvailable
 ) {
 }

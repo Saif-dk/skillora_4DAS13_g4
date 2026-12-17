@@ -126,8 +126,10 @@ public class AdminUserController {
     })
     public ResponseEntity<UserResponse> activateUser(
             @Parameter(description = "Identifiant MongoDB de l'utilisateur (24 caractères hexadécimaux)", example = "64f1a2b3c4d5e6f7a8b9c0d1")
-            @PathVariable String id) {
-        return ResponseEntity.ok(authService.activateUser(id));
+            @PathVariable String id,
+            Authentication authentication) {
+        String currentAdminId = authentication != null ? (String) authentication.getPrincipal() : null;
+        return ResponseEntity.ok(authService.activateUser(id, currentAdminId));
     }
 
     @PatchMapping("/users/{id}/deactivate")

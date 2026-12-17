@@ -6,7 +6,7 @@ public record CourseCreatedEvent(
         String eventId,
         Long courseId,
         String title,
-        Long teacherId,
+        String teacherId,
         LocalDateTime occurredAt
 ) {
 }

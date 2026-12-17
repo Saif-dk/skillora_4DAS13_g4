@@ -9,9 +9,14 @@ import com.skillora.course.domain.enumeration.CourseStatus;
 import com.skillora.course.security.AuthenticatedUser;
 import com.skillora.course.service.CourseFilter;
 import com.skillora.course.service.CourseService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,9 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/courses")
+@Tag(name = "Cours", description = "Gestion des cours")
 public class CourseController {
-
-    private static final AuthenticatedUser TEST_USER = new AuthenticatedUser(1L, "test@skillora.local", "ADMIN");
 
     private final CourseService courseService;
 
@@ -37,6 +41,16 @@ public class CourseController {
     }
 
     @PostMapping
+    @Operation(
+            summary = "Créer un cours",
+            description = "Nécessite un token ADMIN (ou TEACHER)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Cours créé avec succès"),
+            @ApiResponse(responseCode = "400", description = "Données invalides"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant")
+    })
     public ResponseEntity<CourseResponse> createCourse(
             @Valid @RequestBody CourseCreateRequest request,
             Authentication authentication
@@ -47,6 +61,12 @@ public class CourseController {
     }
 
     @GetMapping
+    @Operation(summary = "Lister les cours avec filtres et pagination")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Liste des cours retournée"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant")
+    })
     public ResponseEntity<PageResponse<CourseSummaryResponse>> listCourses(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) CourseStatus status,
@@ -60,6 +80,13 @@ public class CourseController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Obtenir le détail d'un cours par ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cours trouvé"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant"),
+            @ApiResponse(responseCode = "404", description = "Cours introuvable")
+    })
     public ResponseEntity<CourseResponse> getCourseById(
             @PathVariable("id") Long id,
             Authentication authentication
@@ -69,6 +96,17 @@ public class CourseController {
     }
 
     @PutMapping("/{id}")
+    @Operation(
+            summary = "Modifier un cours",
+            description = "Nécessite un token ADMIN (ou TEACHER propriétaire)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cours mis à jour"),
+            @ApiResponse(responseCode = "400", description = "Données invalides"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant"),
+            @ApiResponse(responseCode = "404", description = "Cours introuvable")
+    })
     public ResponseEntity<CourseResponse> updateCourse(
             @PathVariable("id") Long id,
             @Valid @RequestBody CourseUpdateRequest request,
@@ -79,6 +117,17 @@ public class CourseController {
     }
 
     @PatchMapping("/{id}/publish")
+    @Operation(
+            summary = "Publier un cours",
+            description = "Nécessite un token ADMIN (ou TEACHER propriétaire)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cours publié"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant"),
+            @ApiResponse(responseCode = "404", description = "Cours introuvable"),
+            @ApiResponse(responseCode = "409", description = "Transition de statut impossible")
+    })
     public ResponseEntity<CourseResponse> publishCourse(
             @PathVariable("id") Long id,
             Authentication authentication
@@ -88,6 +137,17 @@ public class CourseController {
     }
 
     @PatchMapping("/{id}/unpublish")
+    @Operation(
+            summary = "Dépublier un cours",
+            description = "Nécessite un token ADMIN (ou TEACHER propriétaire)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cours dépublié"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant"),
+            @ApiResponse(responseCode = "404", description = "Cours introuvable"),
+            @ApiResponse(responseCode = "409", description = "Transition de statut impossible")
+    })
     public ResponseEntity<CourseResponse> unpublishCourse(
             @PathVariable("id") Long id,
             Authentication authentication
@@ -97,6 +157,16 @@ public class CourseController {
     }
 
     @DeleteMapping("/{id}")
+    @Operation(
+            summary = "Supprimer un cours",
+            description = "Nécessite un token ADMIN (ou TEACHER propriétaire)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Cours supprimé"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Rôle insuffisant"),
+            @ApiResponse(responseCode = "404", description = "Cours introuvable")
+    })
     public ResponseEntity<Void> deleteCourse(
             @PathVariable("id") Long id,
             Authentication authentication
@@ -110,6 +180,6 @@ public class CourseController {
         if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
             return user;
         }
-        return TEST_USER;
+        throw new AuthenticationCredentialsNotFoundException("Authentification requise");
     }
 }

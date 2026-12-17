@@ -85,18 +85,18 @@ class SecurityConfigTest {
 
     @Test
     void studentCanReadCourses() throws Exception {
-        when(courseService.listCourses(any(CourseFilter.class), eq(7L), eq("STUDENT")))
+        when(courseService.listCourses(any(CourseFilter.class), eq("user-7"), eq("STUDENT")))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(get("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", 7L, "STUDENT")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", "user-7", "STUDENT")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void studentCannotMutateCourses() throws Exception {
         mockMvc.perform(post("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", 7L, "STUDENT"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", "user-7", "STUDENT"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createRequest())))
                 .andExpect(status().isForbidden())
@@ -106,51 +106,51 @@ class SecurityConfigTest {
     }
 
     @Test
-    void professorCanMutateCourses() throws Exception {
-        when(courseService.createCourse(any(CourseCreateRequest.class), eq(42L))).thenReturn(course(1L));
+    void teacherCanMutateCourses() throws Exception {
+        when(courseService.createCourse(any(CourseCreateRequest.class), eq("teacher-42"))).thenReturn(course(1L));
 
         mockMvc.perform(post("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", 42L, "PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", "teacher-42", "TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createRequest())))
                 .andExpect(status().isCreated());
 
-        verify(courseService).createCourse(any(CourseCreateRequest.class), eq(42L));
+        verify(courseService).createCourse(any(CourseCreateRequest.class), eq("teacher-42"));
     }
 
     @Test
     void adminCanMutateCourses() throws Exception {
-        when(courseService.createCourse(any(CourseCreateRequest.class), eq(99L))).thenReturn(course(2L));
+        when(courseService.createCourse(any(CourseCreateRequest.class), eq("admin-99"))).thenReturn(course(2L));
 
         mockMvc.perform(post("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("admin@skillora.fr", 99L, "ADMIN"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("admin@skillora.fr", "admin-99", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createRequest())))
                 .andExpect(status().isCreated());
 
-        verify(courseService).createCourse(any(CourseCreateRequest.class), eq(99L));
+        verify(courseService).createCourse(any(CourseCreateRequest.class), eq("admin-99"));
     }
 
     @Test
-    void professorCanMutateLessonsAndResources() throws Exception {
+    void teacherCanMutateLessonsAndResources() throws Exception {
         mockMvc.perform(delete("/api/v1/lessons/3")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", 42L, "PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", "teacher-42", "TEACHER")))
                 .andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/v1/resources/5")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", 42L, "PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("prof@skillora.fr", "teacher-42", "TEACHER")))
                 .andExpect(status().isNoContent());
 
-        verify(lessonService).deleteLesson(3L, 42L, "PROFESSOR");
-        verify(resourceService).deleteResource(5L, 42L, "PROFESSOR");
+        verify(lessonService).deleteLesson(3L, "teacher-42", "TEACHER");
+        verify(resourceService).deleteResource(5L, "teacher-42", "TEACHER");
     }
 
     @Test
     void studentCannotMutateLessonsOrResources() throws Exception {
         mockMvc.perform(delete("/api/v1/lessons/3")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", 7L, "STUDENT")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", "user-7", "STUDENT")))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/resources/5")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", 7L, "STUDENT")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", "user-7", "STUDENT")))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(lessonService, resourceService);
@@ -161,9 +161,9 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/internal/courses/1"))
                 .andExpect(status().isUnauthorized());
 
-        when(courseService.getCourseById(1L, 7L, "STUDENT")).thenReturn(course(1L));
+        when(courseService.getCourseById(1L, "user-7", "STUDENT")).thenReturn(course(1L));
         mockMvc.perform(get("/api/v1/internal/courses/1")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", 7L, "STUDENT")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("etudiant@skillora.fr", "user-7", "STUDENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
     }
@@ -177,7 +177,7 @@ class SecurityConfigTest {
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"));
     }
 
-    private String bearer(String email, long userId, String role) {
+    private String bearer(String email, String userId, String role) {
         return "Bearer " + jwtService.generateToken(email, userId, role);
     }
 
@@ -188,6 +188,6 @@ class SecurityConfigTest {
 
     private CourseResponse course(Long id) {
         return new CourseResponse(id, "Java", "Description", "IT", "DEBUTANT",
-                CourseStatus.DRAFT, BigDecimal.TEN, 42L, null, null, List.of(), List.of());
+                CourseStatus.DRAFT, BigDecimal.TEN, "teacher-42", null, null, List.of(), List.of());
     }
 }

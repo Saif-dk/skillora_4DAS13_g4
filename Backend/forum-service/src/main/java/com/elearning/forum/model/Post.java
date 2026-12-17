@@ -49,6 +49,9 @@ public class Post {
     private boolean locked = false;
 
     @Builder.Default
+    private boolean hidden = false;
+
+    @Builder.Default
     private Set<String> likedBy = new HashSet<>();
 
     @Builder.Default

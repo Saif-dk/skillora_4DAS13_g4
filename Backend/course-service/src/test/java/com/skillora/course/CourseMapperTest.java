@@ -26,11 +26,11 @@ class CourseMapperTest {
         CourseCreateRequest request = new CourseCreateRequest(
                 "Java", "Description", "Developpement", "DEBUTANT", null, new BigDecimal("49.90"));
 
-        Course course = CourseMapper.toEntity(request, 42L);
+        Course course = CourseMapper.toEntity(request, "teacher-42");
 
         assertThat(course.getTitle()).isEqualTo("Java");
         assertThat(course.getDescription()).isEqualTo("Description");
-        assertThat(course.getTeacherId()).isEqualTo(42L);
+        assertThat(course.getTeacherId()).isEqualTo("teacher-42");
         assertThat(course.getStatus()).isEqualTo(CourseStatus.DRAFT);
         assertThat(course.getPrice()).isEqualByComparingTo("49.90");
     }
@@ -45,7 +45,7 @@ class CourseMapperTest {
         course.setCategory("Developpement");
         course.setLevel("DEBUTANT");
         course.setStatus(CourseStatus.PUBLISHED);
-        course.setTeacherId(42L);
+        course.setTeacherId("teacher-42");
         course.setPrice(new BigDecimal("49.90"));
         course.setCreatedAt(createdAt);
 
@@ -72,7 +72,7 @@ class CourseMapperTest {
         CourseResponse response = CourseMapper.toResponse(course);
 
         assertThat(response.id()).isEqualTo(1L);
-        assertThat(response.teacherId()).isEqualTo(42L);
+        assertThat(response.teacherId()).isEqualTo("teacher-42");
         assertThat(response.lessons()).hasSize(1);
         LessonResponse mappedLesson = response.lessons().get(0);
         assertThat(mappedLesson.courseId()).isEqualTo(1L);
@@ -89,7 +89,7 @@ class CourseMapperTest {
     void shouldUpdateEntityWithoutChangingTeacherId() {
         Course course = CourseMapper.toEntity(
                 new CourseCreateRequest("Java", "Description", "Dev", "DEBUTANT", null, new BigDecimal("49.90")),
-                42L);
+                "teacher-42");
 
         CourseMapper.updateEntity(course, new CourseUpdateRequest(
                 "Java Pro", null, null, "AVANCE", CourseStatus.PUBLISHED, new BigDecimal("59.90")));
@@ -99,6 +99,6 @@ class CourseMapperTest {
         assertThat(course.getLevel()).isEqualTo("AVANCE");
         assertThat(course.getStatus()).isEqualTo(CourseStatus.PUBLISHED);
         assertThat(course.getPrice()).isEqualByComparingTo("59.90");
-        assertThat(course.getTeacherId()).isEqualTo(42L);
+        assertThat(course.getTeacherId()).isEqualTo("teacher-42");
     }
 }

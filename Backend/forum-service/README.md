@@ -29,3 +29,9 @@ Start MongoDB and Eureka before the service. Run it from this directory:
 | `MONGODB_URI` | `mongodb://localhost:27017/elearning_forum` | MongoDB connection URI |
 | `EUREKA_URL` | `http://localhost:8761/eureka` | Eureka endpoint |
 | `APP_JWT_SECRET` | Local development secret | Must match user-service; set a strong secret outside local development |
+
+## Communication inter-services
+
+- **Synchrone (OpenFeign)** : enrichit `GET /api/v1/forum/posts/{id}` via `USER-SERVICE` (`GET /api/v1/users/{id}/public`, `author` + `authorAvailable`), avec mode dégradé `200` (`author = null`, `authorAvailable = false`) si `user-service` est injoignable.
+- **Asynchrone (RabbitMQ `skillora.events`)** : publie `forum.post.created` et `forum.post.moderated` (`pin` / `lock`) ; consomme `user.#` sur `forum-service.events` pour maintenir `blocked_users` et masquer (`hidden = true`) ou réafficher les posts lors de `user.deactivated` / `user.deleted` / `user.activated`. Journal `ADMIN` : `GET /api/v1/admin/forum/events`.
+- Voir le guide global : [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).

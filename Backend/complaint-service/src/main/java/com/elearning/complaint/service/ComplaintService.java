@@ -1,10 +1,16 @@
 package com.elearning.complaint.service;
 
+import com.elearning.complaint.config.RabbitConfig;
 import com.elearning.complaint.dto.*;
 import com.elearning.complaint.entity.*;
+import com.elearning.complaint.event.ComplaintCreatedPayload;
+import com.elearning.complaint.event.ComplaintDomainEvent;
+import com.elearning.complaint.event.ComplaintReplyAddedPayload;
+import com.elearning.complaint.event.ComplaintStatusChangedPayload;
 import com.elearning.complaint.exception.*;
 import com.elearning.complaint.repository.*;
 import com.elearning.complaint.security.AuthUser;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,15 +34,21 @@ public class ComplaintService {
     private final ComplaintReplyRepository replyRepository;
     private final ComplaintCategoryRepository categoryRepository;
     private final ComplaintStatusRepository statusRepository;
+    private final UserDirectoryService userDirectoryService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ComplaintService(ComplaintRepository complaintRepository,
                             ComplaintReplyRepository replyRepository,
                             ComplaintCategoryRepository categoryRepository,
-                            ComplaintStatusRepository statusRepository) {
+                            ComplaintStatusRepository statusRepository,
+                            UserDirectoryService userDirectoryService,
+                            ApplicationEventPublisher eventPublisher) {
         this.complaintRepository = complaintRepository;
         this.replyRepository = replyRepository;
         this.categoryRepository = categoryRepository;
         this.statusRepository = statusRepository;
+        this.userDirectoryService = userDirectoryService;
+        this.eventPublisher = eventPublisher;
     }
 
     // ─── Reference Data & Categories CRUD ───────────────────────────────────────
@@ -95,6 +107,8 @@ public class ComplaintService {
             throw new ForbiddenOperationException("Les administrateurs ne peuvent pas soumettre de réclamations.");
         }
 
+        userDirectoryService.validateActiveUser(authUser.userId());
+
         ComplaintCategory category = categoryRepository.findById(request.categoryId().toString())
                 .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + request.categoryId()));
 
@@ -114,6 +128,10 @@ public class ComplaintService {
                 .build();
 
         Complaint saved = complaintRepository.save(complaint);
+        eventPublisher.publishEvent(new ComplaintDomainEvent(
+                RabbitConfig.ROUTING_COMPLAINT_CREATED,
+                new ComplaintCreatedPayload(saved.getId(), saved.getReference(), saved.getRequesterId(), category.getLibelle())
+        ));
         return toComplaintResponse(saved);
     }
 
@@ -151,7 +169,9 @@ public class ComplaintService {
     public ComplaintResponse getComplaintById(String id, AuthUser authUser) {
         Complaint complaint = findComplaintById(id);
         checkOwnerOrAdmin(complaint, authUser);
-        return toComplaintResponse(complaint);
+        UserDirectoryService.AuthorLookupResult authorResult =
+                userDirectoryService.fetchAuthorOrFallback(complaint.getRequesterId());
+        return toComplaintResponse(complaint, authorResult.author(), authorResult.authorAvailable());
     }
 
     // ─── Update Complaint (Owner only, OPEN only) ────────────────────────────────
@@ -248,6 +268,17 @@ public class ComplaintService {
         ComplaintReply savedReply = replyRepository.save(reply);
         savedComplaint.getReplies().add(savedReply);
 
+        eventPublisher.publishEvent(new ComplaintDomainEvent(
+                RabbitConfig.ROUTING_COMPLAINT_REPLY_ADDED,
+                new ComplaintReplyAddedPayload(
+                        savedComplaint.getId(),
+                        savedComplaint.getReference(),
+                        savedComplaint.getRequesterId(),
+                        authUser.userId(),
+                        authUser.role()
+                )
+        ));
+
         return toReplyResponse(savedReply);
     }
 
@@ -338,7 +369,19 @@ public class ComplaintService {
         complaint.setAssignedAdminId(authUser.userId());
         complaint.setUpdatedAt(Instant.now());
 
-        return toComplaintResponse(complaintRepository.save(complaint));
+        Complaint saved = complaintRepository.save(complaint);
+        eventPublisher.publishEvent(new ComplaintDomainEvent(
+                RabbitConfig.ROUTING_COMPLAINT_STATUS_CHANGED,
+                new ComplaintStatusChangedPayload(
+                        saved.getId(),
+                        saved.getReference(),
+                        saved.getRequesterId(),
+                        currentStatus,
+                        newStatus.getLibelle(),
+                        authUser.userId()
+                )
+        ));
+        return toComplaintResponse(saved);
     }
 
     public ComplaintResponse assignComplaint(String complaintId, AuthUser authUser) {
@@ -413,6 +456,10 @@ public class ComplaintService {
     }
 
     private ComplaintResponse toComplaintResponse(Complaint c) {
+        return toComplaintResponse(c, null, null);
+    }
+
+    private ComplaintResponse toComplaintResponse(Complaint c, AuthorSummary author, Boolean authorAvailable) {
         List<ReplyResponse> replies = c.getReplies().stream()
                 .map(this::toReplyResponse)
                 .collect(Collectors.toList());
@@ -428,7 +475,9 @@ public class ComplaintService {
                 c.getAssignedAdminId(),
                 c.getCreatedAt(),
                 c.getUpdatedAt(),
-                replies
+                replies,
+                author,
+                authorAvailable
         );
     }
 

@@ -14,7 +14,7 @@ public final class CourseMapper {
     private CourseMapper() {
     }
 
-    public static Course toEntity(CourseCreateRequest request, Long teacherId) {
+    public static Course toEntity(CourseCreateRequest request, String teacherId) {
         Course course = new Course();
         course.setTitle(request.title());
         course.setDescription(request.description());
@@ -60,6 +60,7 @@ public final class CourseMapper {
                 course.getStatus(),
                 course.getPrice(),
                 course.getTeacherId(),
+                course.getEnrolledCount(),
                 course.getCreatedAt(),
                 course.getUpdatedAt(),
                 LessonMapper.toResponses(course.getLessons()),

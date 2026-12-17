@@ -20,8 +20,7 @@ public class ClassroomRequest {
     @NotNull(message = "L'identifiant du cours est obligatoire")
     private Long courseId;
 
-    @NotNull(message = "L'identifiant du formateur est obligatoire")
-    private Long instructorId;
+    private String instructorId;
 
     @NotNull(message = "La capacité est obligatoire")
     @Positive(message = "La capacité doit être positive")

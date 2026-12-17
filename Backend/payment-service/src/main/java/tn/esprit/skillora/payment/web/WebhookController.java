@@ -5,6 +5,9 @@ import tn.esprit.skillora.payment.dto.ProviderNotification;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.service.PaymentSettlementService;
 import tn.esprit.skillora.payment.service.WebhookSignatureVerifier;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +21,7 @@ import java.util.Map;
 /** Public endpoint called by the payment provider (200, 400). Authenticated by HMAC signature, not JWT. */
 @RestController
 @RequestMapping("/api/payments")
+@Tag(name = "Webhooks Paiement", description = "Réception des notifications du prestataire de paiement")
 public class WebhookController {
 
     private final WebhookSignatureVerifier signatureVerifier;
@@ -32,6 +36,8 @@ public class WebhookController {
     }
 
     @PostMapping("/webhook")
+    @SecurityRequirements()
+    @Operation(summary = "Recevoir un webhook de paiement (authentifié par signature HMAC)")
     public ResponseEntity<Map<String, Object>> receive(
             @RequestBody byte[] body,
             @RequestHeader(name = WebhookSignatureVerifier.HEADER, required = false) String signature) {

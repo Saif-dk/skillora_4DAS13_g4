@@ -182,3 +182,40 @@ http://localhost:8761 : `PAYMENT-SERVICE` doit apparaître avec le statut **UP**
 ```bash
 mvn test        # 22 tests : signature du webhook, règlement, remboursement, création de paiement
 ```
+
+## 7. Tester avec Swagger (authentification)
+
+- **URLs** : `http://localhost:8084/swagger-ui.html` (direct) ou `http://localhost:8089/swagger-ui.html` (via Gateway, définition **Payment Service**).
+- Le service valide les jetons JWT (HS256, `sub = userId String`, `role`) émis par `user-service` et bloque tout utilisateur présent dans `blocked_users` (`403`). Le webhook `/api/payments/webhook` utilise une signature HMAC `X-Payment-Signature`.
+
+## 8. Communication inter-services
+
+- **Synchrone (OpenFeign)** : lors de `POST /api/payments`, vérifie le statut `ACTIVE` de l'utilisateur via `USER-SERVICE`, l'éligibilité de l'inscription via `classe-service` (`GET /api/v1/internal/enrollments/eligibility`), et lit le prix du cours via `skillora-course-service` (`GET /api/v1/courses/{id}`).
+- **Asynchrone (RabbitMQ `skillora.events`)** : publie `payment.succeeded`, `payment.failed` et `payment.refunded` ; consomme `user.#` sur `payment-service.events` pour maintenir `blocked_users`. Journal `ADMIN` : `GET /api/v1/admin/payments/events`.
+- Voir le guide global : [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).
+
+### Étapes d'authentification Swagger (services protégés)
+
+1. Appeler `POST /api/v1/auth/login` sur `user-service` (`8086`) avec un compte existant.
+2. Copier la valeur du champ `token` de la réponse.
+3. Cliquer sur **Authorize** (cadenas).
+4. Coller le token **SANS** `Bearer` et **SANS** guillemets.
+5. Cliquer sur **Authorize** puis sur **Close** (token valide 24 h).
+
+### Comptes de test
+
+| Rôle | Email | Mot de passe | Création |
+|---|---|---|---|
+| `ADMIN` | `admin@elearning.com` | `Admin123!` | Compte par défaut (`user-service`) |
+| `STUDENT` | *(au choix)* | *(min 8 car.)* | Via `POST /api/v1/auth/register` |
+| `TEACHER` | *(au choix)* | *(min 8 car.)* | Via `POST /api/v1/auth/register` |
+
+### Codes HTTP attendus
+
+| Situation | Code attendu |
+|---|---|
+| Sans token (sur un service protégé par JWT) | `401 Unauthorized` |
+| Mauvais rôle | `403 Forbidden` |
+| Requête valide avec le bon token | `200 OK` / `201 Created` |
+
+> **Remarque :** L'autorisation **Authorize** est enregistrée **par page Swagger** (`8084`, `8086`, `8089` sont séparés) ; le token est à recoller si vous changez de page.

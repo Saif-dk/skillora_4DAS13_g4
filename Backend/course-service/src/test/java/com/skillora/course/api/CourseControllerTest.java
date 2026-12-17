@@ -58,27 +58,27 @@ class CourseControllerTest {
     void createCourseReturns201AndUsesJwtUserIdAsTeacherId() throws Exception {
         CourseCreateRequest request = new CourseCreateRequest(
                 "Java", "Description", "IT", "DEBUTANT", CourseStatus.DRAFT, BigDecimal.TEN);
-        when(courseService.createCourse(any(CourseCreateRequest.class), eq(42L))).thenReturn(course(1L));
+        when(courseService.createCourse(any(CourseCreateRequest.class), eq("teacher-42"))).thenReturn(course(1L));
 
         mockMvc.perform(post("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.teacherId").value(42));
+                .andExpect(jsonPath("$.teacherId").value("teacher-42"));
 
-        verify(courseService).createCourse(eq(request), eq(42L));
+        verify(courseService).createCourse(eq(request), eq("teacher-42"));
     }
 
     @Test
     void listCoursesReturns200WithFilters() throws Exception {
         CourseFilter filter = CourseFilter.of("java", CourseStatus.PUBLISHED, 2, 5);
-        when(courseService.listCourses(eq(filter), eq(42L), eq("PROFESSOR")))
+        when(courseService.listCourses(eq(filter), eq("teacher-42"), eq("TEACHER")))
                 .thenReturn(new PageResponse<>(List.of(), 2, 5, 0, 0));
 
         mockMvc.perform(get("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .param("search", "java")
                         .param("status", "PUBLISHED")
                         .param("page", "2")
@@ -87,15 +87,15 @@ class CourseControllerTest {
                 .andExpect(jsonPath("$.page").value(2))
                 .andExpect(jsonPath("$.size").value(5));
 
-        verify(courseService).listCourses(eq(filter), eq(42L), eq("PROFESSOR"));
+        verify(courseService).listCourses(eq(filter), eq("teacher-42"), eq("TEACHER"));
     }
 
     @Test
     void getCourseByIdReturns200() throws Exception {
-        when(courseService.getCourseById(1L, 42L, "PROFESSOR")).thenReturn(course(1L));
+        when(courseService.getCourseById(1L, "teacher-42", "TEACHER")).thenReturn(course(1L));
 
         mockMvc.perform(get("/api/v1/courses/1")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Java"));
     }
@@ -104,10 +104,10 @@ class CourseControllerTest {
     void updateCourseReturns200() throws Exception {
         CourseUpdateRequest request = new CourseUpdateRequest(
                 "Java avance", "Description", "IT", "AVANCE", CourseStatus.DRAFT, BigDecimal.TEN);
-        when(courseService.updateCourse(eq(1L), eq(request), eq(42L), eq("PROFESSOR"))).thenReturn(course(1L));
+        when(courseService.updateCourse(eq(1L), eq(request), eq("teacher-42"), eq("TEACHER"))).thenReturn(course(1L));
 
         mockMvc.perform(put("/api/v1/courses/1")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -116,33 +116,33 @@ class CourseControllerTest {
 
     @Test
     void publishAndUnpublishReturn200() throws Exception {
-        when(courseService.publishCourse(1L, 42L, "PROFESSOR")).thenReturn(course(1L));
-        when(courseService.unpublishCourse(1L, 42L, "PROFESSOR")).thenReturn(course(1L));
+        when(courseService.publishCourse(1L, "teacher-42", "TEACHER")).thenReturn(course(1L));
+        when(courseService.unpublishCourse(1L, "teacher-42", "TEACHER")).thenReturn(course(1L));
 
         mockMvc.perform(patch("/api/v1/courses/1/publish")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isOk());
         mockMvc.perform(patch("/api/v1/courses/1/unpublish")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isOk());
 
-        verify(courseService).publishCourse(1L, 42L, "PROFESSOR");
-        verify(courseService).unpublishCourse(1L, 42L, "PROFESSOR");
+        verify(courseService).publishCourse(1L, "teacher-42", "TEACHER");
+        verify(courseService).unpublishCourse(1L, "teacher-42", "TEACHER");
     }
 
     @Test
     void deleteCourseReturns204() throws Exception {
         mockMvc.perform(delete("/api/v1/courses/1")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isNoContent());
 
-        verify(courseService).deleteCourse(1L, 42L, "PROFESSOR");
+        verify(courseService).deleteCourse(1L, "teacher-42", "TEACHER");
     }
 
     @Test
     void invalidBodyReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/courses")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -174,11 +174,11 @@ class CourseControllerTest {
     }
 
     private String bearer(String role) {
-        return "Bearer " + jwtService.generateToken("enseignant@skillora.fr", 42L, role);
+        return "Bearer " + jwtService.generateToken("enseignant@skillora.fr", "teacher-42", role);
     }
 
     private CourseResponse course(Long id) {
         return new CourseResponse(id, "Java", "Description", "IT", "DEBUTANT",
-                CourseStatus.DRAFT, BigDecimal.TEN, 42L, null, null, List.of(), List.of());
+                CourseStatus.DRAFT, BigDecimal.TEN, "teacher-42", null, null, List.of(), List.of());
     }
 }

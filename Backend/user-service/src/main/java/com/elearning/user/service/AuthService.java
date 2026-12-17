@@ -1,13 +1,17 @@
 package com.elearning.user.service;
 
+import com.elearning.user.config.RabbitConfig;
 import com.elearning.user.dto.AdminUpdateUserRequest;
 import com.elearning.user.dto.AuthResponse;
 import com.elearning.user.dto.ChangePasswordRequest;
 import com.elearning.user.dto.LoginRequest;
 import com.elearning.user.dto.MessageResponse;
+import com.elearning.user.dto.PublicUserDto;
 import com.elearning.user.dto.RegisterRequest;
 import com.elearning.user.dto.UpdateProfileRequest;
 import com.elearning.user.dto.UserResponse;
+import com.elearning.user.dto.UserSummaryDto;
+import com.elearning.user.event.UserLifecyclePayload;
 import com.elearning.user.exception.BadRequestException;
 import com.elearning.user.exception.ConflictException;
 import com.elearning.user.exception.EmailAlreadyUsedException;
@@ -38,15 +42,18 @@ public class AuthService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final UserEventPublisher userEventPublisher;
 
     public AuthService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       UserEventPublisher userEventPublisher) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.userEventPublisher = userEventPublisher;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -104,6 +111,47 @@ public class AuthService {
         return toUserResponse(user, resolveUserRoleName(user));
     }
 
+    public UserSummaryDto getUserSummary(String targetUserId, String requesterUserId, boolean isAdmin) {
+        if (!isAdmin && !targetUserId.equals(requesterUserId)) {
+            throw new ForbiddenOperationException("Accès refusé : vous ne pouvez consulter que votre propre résumé");
+        }
+        User user = findUserOrThrow(targetUserId);
+        String first = user.getFirstName() != null ? user.getFirstName().trim() : "";
+        String last = user.getLastName() != null ? user.getLastName().trim() : "";
+        String fullName = (first + " " + last).trim();
+        return new UserSummaryDto(
+                user.getId(),
+                fullName,
+                user.getEmail(),
+                resolveUserRoleName(user),
+                user.getStatus() != null ? user.getStatus().name() : UserStatus.ACTIVE.name()
+        );
+    }
+
+    public PublicUserDto getPublicProfile(String targetUserId) {
+        User user = findUserOrThrow(targetUserId);
+        return new PublicUserDto(
+                user.getId(),
+                formatDisplayName(user.getFirstName(), user.getLastName()),
+                resolveUserRoleName(user)
+        );
+    }
+
+    private String formatDisplayName(String firstName, String lastName) {
+        String first = firstName != null ? firstName.trim() : "";
+        String last = lastName != null ? lastName.trim() : "";
+        if (!first.isEmpty() && !last.isEmpty()) {
+            return first + " " + Character.toUpperCase(last.charAt(0)) + ".";
+        }
+        if (!first.isEmpty()) {
+            return first;
+        }
+        if (!last.isEmpty()) {
+            return Character.toUpperCase(last.charAt(0)) + ".";
+        }
+        return "Utilisateur";
+    }
+
     public UserResponse updateProfile(String userId, UpdateProfileRequest request) {
         User user = findUserOrThrow(userId);
         user.setFirstName(request.getFirstName().trim());
@@ -137,6 +185,10 @@ public class AuthService {
         }
 
         userRepository.delete(user);
+        userEventPublisher.publishUserEvent(
+                RabbitConfig.ROUTING_USER_DELETED,
+                new UserLifecyclePayload(user.getId(), user.getEmail(), null)
+        );
     }
 
     public List<UserResponse> getAllUsers(String roleFilter, String statusFilter, String query) {
@@ -176,6 +228,10 @@ public class AuthService {
     }
 
     public UserResponse activateUser(String id) {
+        return activateUser(id, null);
+    }
+
+    public UserResponse activateUser(String id, String currentAdminId) {
         User user = findUserOrThrow(id);
         if (user.getStatus() == UserStatus.ACTIVE) {
             throw new ConflictException("Ce compte utilisateur est déjà actif");
@@ -183,7 +239,12 @@ public class AuthService {
 
         user.setStatus(UserStatus.ACTIVE);
         user.setUpdatedAt(Instant.now());
-        return toUserResponse(userRepository.save(user), resolveUserRoleName(user));
+        User saved = userRepository.save(user);
+        userEventPublisher.publishUserEvent(
+                RabbitConfig.ROUTING_USER_ACTIVATED,
+                new UserLifecyclePayload(saved.getId(), saved.getEmail(), currentAdminId)
+        );
+        return toUserResponse(saved, resolveUserRoleName(saved));
     }
 
     public UserResponse deactivateUser(String id, String currentAdminId) {
@@ -203,7 +264,12 @@ public class AuthService {
 
         user.setStatus(UserStatus.INACTIVE);
         user.setUpdatedAt(Instant.now());
-        return toUserResponse(userRepository.save(user), resolveUserRoleName(user));
+        User saved = userRepository.save(user);
+        userEventPublisher.publishUserEvent(
+                RabbitConfig.ROUTING_USER_DEACTIVATED,
+                new UserLifecyclePayload(saved.getId(), saved.getEmail(), currentAdminId)
+        );
+        return toUserResponse(saved, resolveUserRoleName(saved));
     }
 
     public void adminDeleteUser(String id, String currentAdminId) {
@@ -218,6 +284,10 @@ public class AuthService {
         }
 
         userRepository.delete(user);
+        userEventPublisher.publishUserEvent(
+                RabbitConfig.ROUTING_USER_DELETED,
+                new UserLifecyclePayload(user.getId(), user.getEmail(), currentAdminId)
+        );
     }
 
     private User findUserOrThrow(String userId) {

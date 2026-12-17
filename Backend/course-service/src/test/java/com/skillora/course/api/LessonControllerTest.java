@@ -52,10 +52,10 @@ class LessonControllerTest {
 
     @Test
     void listLessonsReturns200() throws Exception {
-        when(lessonService.listLessons(1L, 42L, "PROFESSOR")).thenReturn(List.of(lesson(3L)));
+        when(lessonService.listLessons(1L, "teacher-42", "TEACHER")).thenReturn(List.of(lesson(3L)));
 
         mockMvc.perform(get("/api/v1/courses/1/lessons")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(3));
     }
@@ -63,25 +63,25 @@ class LessonControllerTest {
     @Test
     void addLessonReturns201() throws Exception {
         LessonCreateRequest request = new LessonCreateRequest("Lecon 1", "Contenu", 1);
-        when(lessonService.addLesson(eq(1L), eq(request), eq(42L), eq("PROFESSOR"))).thenReturn(lesson(3L));
+        when(lessonService.addLesson(eq(1L), eq(request), eq("teacher-42"), eq("TEACHER"))).thenReturn(lesson(3L));
 
         mockMvc.perform(post("/api/v1/courses/1/lessons")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(3));
 
-        verify(lessonService).addLesson(1L, request, 42L, "PROFESSOR");
+        verify(lessonService).addLesson(1L, request, "teacher-42", "TEACHER");
     }
 
     @Test
     void updateLessonReturns200() throws Exception {
         LessonUpdateRequest request = new LessonUpdateRequest("Lecon modifiee", "Contenu", 2);
-        when(lessonService.updateLesson(eq(3L), eq(request), eq(42L), eq("PROFESSOR"))).thenReturn(lesson(3L));
+        when(lessonService.updateLesson(eq(3L), eq(request), eq("teacher-42"), eq("TEACHER"))).thenReturn(lesson(3L));
 
         mockMvc.perform(put("/api/v1/lessons/3")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -90,10 +90,10 @@ class LessonControllerTest {
 
     @Test
     void reorderLessonReturns200() throws Exception {
-        when(lessonService.reorderLesson(3L, 4, 42L, "PROFESSOR")).thenReturn(lesson(3L));
+        when(lessonService.reorderLesson(3L, 4, "teacher-42", "TEACHER")).thenReturn(lesson(3L));
 
         mockMvc.perform(patch("/api/v1/lessons/3/reorder")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .param("position", "4"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.position").value(1));
@@ -102,16 +102,16 @@ class LessonControllerTest {
     @Test
     void deleteLessonReturns204() throws Exception {
         mockMvc.perform(delete("/api/v1/lessons/3")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isNoContent());
 
-        verify(lessonService).deleteLesson(3L, 42L, "PROFESSOR");
+        verify(lessonService).deleteLesson(3L, "teacher-42", "TEACHER");
     }
 
     @Test
     void invalidBodyReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/courses/1/lessons")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"\",\"position\":1}"))
                 .andExpect(status().isBadRequest())
@@ -141,7 +141,7 @@ class LessonControllerTest {
     }
 
     private String bearer(String role) {
-        return "Bearer " + jwtService.generateToken("enseignant@skillora.fr", 42L, role);
+        return "Bearer " + jwtService.generateToken("enseignant@skillora.fr", "teacher-42", role);
     }
 
     private LessonResponse lesson(Long id) {

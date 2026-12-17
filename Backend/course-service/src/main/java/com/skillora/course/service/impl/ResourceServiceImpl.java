@@ -37,7 +37,7 @@ public class ResourceServiceImpl implements ResourceService {
 
     @Override
     @Transactional
-    public ResourceResponse createResource(ResourceCreateRequest request, Long userId, String role) {
+    public ResourceResponse createResource(ResourceCreateRequest request, String userId, String role) {
         boolean hasCourse = request.courseId() != null;
         boolean hasLesson = request.lessonId() != null;
         if (hasCourse == hasLesson) {
@@ -60,7 +60,7 @@ public class ResourceServiceImpl implements ResourceService {
     }
 
     @Override
-    public ResourceResponse getResourceById(Long resourceId, Long userId, String role) {
+    public ResourceResponse getResourceById(Long resourceId, String userId, String role) {
         Resource resource = findResource(resourceId);
         accessPolicy.requireCanView(requireCourse(resource), userId, role);
         return ResourceMapper.toResponse(resource);
@@ -68,7 +68,7 @@ public class ResourceServiceImpl implements ResourceService {
 
     @Override
     @Transactional
-    public void deleteResource(Long resourceId, Long userId, String role) {
+    public void deleteResource(Long resourceId, String userId, String role) {
         Resource resource = findResource(resourceId);
         accessPolicy.requireCanModify(requireCourse(resource), userId, role);
         resourceRepository.delete(resource);

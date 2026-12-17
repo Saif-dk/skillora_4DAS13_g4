@@ -7,10 +7,12 @@ import com.skillora.course.api.dto.CourseUpdateRequest;
 import com.skillora.course.api.dto.PageResponse;
 import com.skillora.course.api.exception.BusinessConflictException;
 import com.skillora.course.api.exception.ForbiddenOperationException;
+import com.skillora.course.config.RabbitMQConfig;
 import com.skillora.course.domain.entity.Course;
 import com.skillora.course.domain.enumeration.CourseStatus;
 import com.skillora.course.event.CourseCreatedEvent;
-import com.skillora.course.event.CourseEventPublisher;
+import com.skillora.course.event.CourseDomainEvent;
+import com.skillora.course.event.CourseLifecyclePayload;
 import com.skillora.course.repository.CourseRepository;
 import com.skillora.course.service.impl.CourseServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -39,25 +42,25 @@ class CourseServiceImplTest {
     private CourseRepository courseRepository;
 
     @Mock
-    private CourseEventPublisher courseEventPublisher;
+    private ApplicationEventPublisher applicationEventPublisher;
 
     private CourseServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CourseServiceImpl(courseRepository, new CourseAccessPolicy(), courseEventPublisher);
+        service = new CourseServiceImpl(courseRepository, new CourseAccessPolicy(), applicationEventPublisher);
     }
 
     @Test
     void studentSeesOnlyPublishedCoursesWhileOwnerAlsoSeesOwnDrafts() {
-        Course published = course(1L, 99L, CourseStatus.PUBLISHED);
-        Course otherDraft = course(2L, 99L, CourseStatus.DRAFT);
-        Course ownDraft = course(3L, 7L, CourseStatus.DRAFT);
+        Course published = course(1L, "teacher-99", CourseStatus.PUBLISHED);
+        Course otherDraft = course(2L, "teacher-99", CourseStatus.DRAFT);
+        Course ownDraft = course(3L, "user-7", CourseStatus.DRAFT);
         when(courseRepository.search(null, null, null, null, null))
                 .thenReturn(List.of(published, otherDraft, ownDraft));
 
         PageResponse<CourseSummaryResponse> page =
-                service.listCourses(new CourseFilter(null, null, 0, 2), 7L, "STUDENT");
+                service.listCourses(new CourseFilter(null, null, 0, 2), "user-7", "STUDENT");
 
         assertThat(page.content()).extracting(CourseSummaryResponse::id).containsExactly(1L, 3L);
         assertThat(page.totalElements()).isEqualTo(2);
@@ -70,9 +73,9 @@ class CourseServiceImplTest {
     void adminSeesAllCoursesAndPaginationApplies() {
         when(courseRepository.search(null, null, null, null, "java"))
                 .thenReturn(List.of(
-                        course(1L, 99L, CourseStatus.DRAFT),
-                        course(2L, 99L, CourseStatus.PUBLISHED),
-                        course(3L, 99L, CourseStatus.ARCHIVED)));
+                        course(1L, "teacher-99", CourseStatus.DRAFT),
+                        course(2L, "teacher-99", CourseStatus.PUBLISHED),
+                        course(3L, "teacher-99", CourseStatus.ARCHIVED)));
 
         PageResponse<CourseSummaryResponse> page =
                 service.listCourses(new CourseFilter(" java ", null, 1, 2), null, "ADMIN");
@@ -85,11 +88,11 @@ class CourseServiceImplTest {
 
     @Test
     void getCourseByIdAppliesAccessCheck() {
-        Course draft = course(1L, 42L, CourseStatus.DRAFT);
+        Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));
 
-        assertThat(service.getCourseById(1L, 42L, "TEACHER").id()).isEqualTo(1L);
-        assertThatThrownBy(() -> service.getCourseById(1L, 7L, "STUDENT"))
+        assertThat(service.getCourseById(1L, "teacher-42", "TEACHER").id()).isEqualTo(1L);
+        assertThatThrownBy(() -> service.getCourseById(1L, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
     }
 
@@ -103,81 +106,89 @@ class CourseServiceImplTest {
         CourseCreateRequest request = new CourseCreateRequest(
                 "Java", "Description", "Dev", "DEBUTANT", CourseStatus.PUBLISHED, BigDecimal.TEN);
 
-        CourseResponse response = service.createCourse(request, 55L);
+        CourseResponse response = service.createCourse(request, "teacher-55");
 
         ArgumentCaptor<Course> captor = ArgumentCaptor.forClass(Course.class);
         verify(courseRepository).save(captor.capture());
         assertThat(response.status()).isEqualTo(CourseStatus.DRAFT);
-        assertThat(response.teacherId()).isEqualTo(55L);
+        assertThat(response.teacherId()).isEqualTo("teacher-55");
         assertThat(captor.getValue().getStatus()).isEqualTo(CourseStatus.DRAFT);
-        assertThat(captor.getValue().getTeacherId()).isEqualTo(55L);
+        assertThat(captor.getValue().getTeacherId()).isEqualTo("teacher-55");
 
-        ArgumentCaptor<CourseCreatedEvent> eventCaptor = ArgumentCaptor.forClass(CourseCreatedEvent.class);
-        verify(courseEventPublisher).publishCourseCreated(eventCaptor.capture());
-        CourseCreatedEvent event = eventCaptor.getValue();
+        ArgumentCaptor<CourseDomainEvent> eventCaptor = ArgumentCaptor.forClass(CourseDomainEvent.class);
+        verify(applicationEventPublisher).publishEvent(eventCaptor.capture());
+        CourseDomainEvent domainEvent = eventCaptor.getValue();
+        assertThat(domainEvent.routingKey()).isEqualTo(RabbitMQConfig.COURSE_CREATED_ROUTING_KEY);
+        CourseCreatedEvent event = (CourseCreatedEvent) domainEvent.payload();
         assertThat(event.eventId()).isNotBlank();
         assertThat(event.courseId()).isEqualTo(10L);
         assertThat(event.title()).isEqualTo("Java");
-        assertThat(event.teacherId()).isEqualTo(55L);
+        assertThat(event.teacherId()).isEqualTo("teacher-55");
         assertThat(event.occurredAt()).isNotNull();
     }
 
     @Test
     void updateChecksOwnershipAndIgnoresStatusFromBody() {
-        Course course = course(1L, 42L, CourseStatus.DRAFT);
+        Course course = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
         CourseUpdateRequest request = new CourseUpdateRequest(
                 "Java Pro", null, null, null, CourseStatus.PUBLISHED, BigDecimal.TEN);
 
-        CourseResponse response = service.updateCourse(1L, request, 42L, "TEACHER");
+        CourseResponse response = service.updateCourse(1L, request, "teacher-42", "TEACHER");
 
         assertThat(response.title()).isEqualTo("Java Pro");
         assertThat(response.status()).isEqualTo(CourseStatus.DRAFT);
-        assertThatThrownBy(() -> service.updateCourse(1L, request, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.updateCourse(1L, request, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(courseRepository, never()).delete(any(Course.class));
     }
 
     @Test
     void publishAndUnpublishRejectInvalidTransitions() {
-        Course draft = course(1L, 42L, CourseStatus.DRAFT);
+        Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.publishCourse(1L, 42L, "TEACHER").status()).isEqualTo(CourseStatus.PUBLISHED);
-        assertThatThrownBy(() -> service.publishCourse(1L, 42L, "TEACHER"))
+        assertThat(service.publishCourse(1L, "teacher-42", "TEACHER").status()).isEqualTo(CourseStatus.PUBLISHED);
+        verify(applicationEventPublisher).publishEvent(new CourseDomainEvent(
+                "course.published",
+                new CourseLifecyclePayload(1L, "teacher-42", "Java")));
+        assertThatThrownBy(() -> service.publishCourse(1L, "teacher-42", "TEACHER"))
                 .isInstanceOf(BusinessConflictException.class);
 
-        assertThat(service.unpublishCourse(1L, 42L, "TEACHER").status()).isEqualTo(CourseStatus.DRAFT);
+        assertThat(service.unpublishCourse(1L, "teacher-42", "TEACHER").status()).isEqualTo(CourseStatus.DRAFT);
         draft.setStatus(CourseStatus.ARCHIVED);
-        assertThatThrownBy(() -> service.unpublishCourse(1L, 42L, "TEACHER"))
+        assertThatThrownBy(() -> service.unpublishCourse(1L, "teacher-42", "TEACHER"))
                 .isInstanceOf(BusinessConflictException.class);
     }
 
     @Test
     void adminCanPublishOtherTeachersCourse() {
-        Course draft = course(1L, 42L, CourseStatus.DRAFT);
+        Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.publishCourse(1L, 99L, "ADMIN").status()).isEqualTo(CourseStatus.PUBLISHED);
+        assertThat(service.publishCourse(1L, "admin-99", "ADMIN").status()).isEqualTo(CourseStatus.PUBLISHED);
     }
 
     @Test
     void deleteChecksOwnership() {
-        Course course = course(1L, 42L, CourseStatus.DRAFT);
+        Course course = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
 
-        assertThatThrownBy(() -> service.deleteCourse(1L, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.deleteCourse(1L, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(courseRepository, never()).delete(any(Course.class));
 
-        service.deleteCourse(1L, 42L, "TEACHER");
+        service.deleteCourse(1L, "teacher-42", "TEACHER");
         verify(courseRepository).delete(course);
+        verify(applicationEventPublisher).publishEvent(new CourseDomainEvent(
+                "course.deleted",
+                new CourseLifecyclePayload(1L, "teacher-42", "Java")));
     }
 
-    private Course course(Long id, Long teacherId, CourseStatus status) {
+    private Course course(Long id, String teacherId, CourseStatus status) {
         Course course = new Course();
         course.setId(id);
         course.setTitle("Java");

@@ -310,3 +310,40 @@ Traitement : l'inscription `15` passe de `PENDING_PAYMENT` à `ACTIVE`. L'idempo
 ```bash
 mvn clean package -DskipTests
 ```
+
+## Tester avec Swagger (authentification)
+
+- **URLs** : `http://localhost:8083/swagger-ui.html` (direct) ou `http://localhost:8089/swagger-ui.html` (via Gateway, définition **Classe Service**).
+- Le service valide les jetons JWT (HS256, `sub = userId String`, `role`) émis par `user-service` et bloque tout utilisateur présent dans `blocked_users` (`403`).
+
+### Communication inter-services
+
+- **Synchrone (OpenFeign)** : valide le cours (`PUBLISHED`) via `skillora-course-service` (`GET /api/v1/courses/{id}`) lors de `POST/PUT /api/v1/classes`, et valide l'étudiant/instructeur via `USER-SERVICE` (`GET /api/v1/users/{id}/summary`). Expose `/api/v1/internal/enrollments/eligibility` et `/api/v1/internal/enrollments/active` pour `payment-service` et `examen-service` (bloqués côté Gateway).
+- **Asynchrone (RabbitMQ `skillora.events`)** : publie `class.enrollment.created`, `class.enrollment.activated`, `class.enrollment.cancelled` ; consomme sur `classe-service.events` (`payment.#`, `course.#`, `user.#`) pour activer/annuler les inscriptions, désactiver les classes sur `course.archived`/`course.deleted`, et maintenir `blocked_users`. Journal `ADMIN` : `GET /api/v1/admin/classes/events`.
+- Voir le guide global : [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).
+
+### Étapes d'authentification Swagger (services protégés)
+
+1. Appeler `POST /api/v1/auth/login` sur `user-service` (`8086`) avec un compte existant.
+2. Copier la valeur du champ `token` de la réponse.
+3. Cliquer sur **Authorize** (cadenas).
+4. Coller le token **SANS** `Bearer` et **SANS** guillemets.
+5. Cliquer sur **Authorize** puis sur **Close** (token valide 24 h).
+
+### Comptes de test
+
+| Rôle | Email | Mot de passe | Création |
+|---|---|---|---|
+| `ADMIN` | `admin@elearning.com` | `Admin123!` | Compte par défaut (`user-service`) |
+| `STUDENT` | *(au choix)* | *(min 8 car.)* | Via `POST /api/v1/auth/register` |
+| `TEACHER` | *(au choix)* | *(min 8 car.)* | Via `POST /api/v1/auth/register` |
+
+### Codes HTTP attendus
+
+| Situation | Code attendu |
+|---|---|
+| Sans token (sur un service protégé par JWT) | `401 Unauthorized` |
+| Mauvais rôle | `403 Forbidden` |
+| Requête valide avec le bon token | `200 OK` / `201 Created` |
+
+> **Remarque :** L'autorisation **Authorize** est enregistrée **par page Swagger** (`8083`, `8086`, `8089` sont séparés) ; il faut recoller le token si vous changez de page.

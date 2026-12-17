@@ -27,14 +27,19 @@ on the same gateway origin instead of calling a service port directly:
 | Classe | `/api/classe/v3/api-docs` |
 | Forum | `/docs/forum/v3/api-docs` |
 
-Business API requests are routed to their Eureka service IDs. Course endpoints
-use `/api/v1/courses/**` and `/api/v1/resources/**`; classe endpoints use
-`/api/v1/classes/**`, `/api/v1/enrollments/**`, and `/api/v1/sessions/**`.
-Examen endpoints use `/api/examens/**` and `/api/questions/**`; payment
-endpoints use `/api/payments/**`, `/api/invoices/**`, and
-`/api/dev/payments/**`. Forum endpoints use `/api/v1/forum/**` and
-`/api/v1/admin/forum/**`. Complaint and user routes are also configured in
-`src/main/resources/application.properties`.
+Business API requests are routed to their Eureka service IDs:
+- **Course** : `/api/v1/courses/**`, `/api/v1/lessons/**`, `/api/v1/resources/**`, `/api/v1/admin/courses/**`
+- **Classe** : `/api/v1/classes/**`, `/api/v1/enrollments/**`, `/api/v1/sessions/**`, `/api/v1/admin/classes/**`
+- **Examen** : `/api/examens/**`, `/api/questions/**`, `/api/v1/admin/examens/**`
+- **Payment** : `/api/payments/**`, `/api/invoices/**`, `/api/dev/payments/**`, `/api/v1/admin/payments/**`
+- **Forum** : `/api/v1/forum/**`, `/api/v1/admin/forum/**` (`/docs/forum/**` rewritten with `RewritePath`)
+- **Complaint & User** : `/api/v1/complaints/**`, `/api/v1/admin/complaints/**`, `/api/v1/admin/integration/**`, `/api/v1/auth/**`, `/api/v1/users/**`, `/api/v1/admin/users/**`
+
+Internal inter-service routes (`/api/v1/internal/**`) are never exposed and are explicitly blocked with HTTP `404` by `InternalEndpointBlockingFilter`.
+
+## Communication inter-services
+
+Pour l'architecture globale (OpenFeign, RabbitMQ `skillora.events`, scénarios Swagger et dépannage), voir [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).
 
 ## Starting locally
 

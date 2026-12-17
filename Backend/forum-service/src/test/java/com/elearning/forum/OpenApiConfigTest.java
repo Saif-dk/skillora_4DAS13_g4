@@ -13,7 +13,9 @@ class OpenApiConfigTest {
     void configuresGatewayRelativeServerAndBearerAuthentication() {
         OpenAPI openAPI = new OpenApiConfig().forumOpenAPI();
 
-        assertEquals("/", openAPI.getServers().get(0).getUrl());
+        assertEquals("http://localhost:8089", openAPI.getServers().get(0).getUrl());
+        assertEquals("http://localhost:8088", openAPI.getServers().get(1).getUrl());
+        assertEquals(2, openAPI.getServers().size());
         assertEquals(
                 "bearer",
                 openAPI.getComponents().getSecuritySchemes().get("bearerAuth").getScheme()

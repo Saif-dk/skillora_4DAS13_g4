@@ -10,7 +10,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
+import tn.esprit.skillora.payment.event.PaymentDomainEvent;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -29,6 +31,7 @@ class PaymentSettlementServiceTest {
 
     @Mock PaymentRepository payments;
     @Mock InvoiceService invoiceService;
+    @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks PaymentSettlementService service;
 
     private Payment payment(PaymentStatus status) {
@@ -53,6 +56,7 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.SUCCESS, p.getStatus());
         assertNotNull(p.getPaymentDate());
         verify(invoiceService).issueFor(p);
+        verify(eventPublisher).publishEvent(any(PaymentDomainEvent.class));
     }
 
     @Test
@@ -76,6 +80,7 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.FAILED, p.getStatus());
         assertEquals("Card declined", p.getFailureReason());
         verifyNoInteractions(invoiceService);
+        verify(eventPublisher).publishEvent(any(PaymentDomainEvent.class));
     }
 
     @Test

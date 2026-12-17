@@ -1,20 +1,46 @@
 package tn.esprit.examen.config;
 
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
 @Configuration
+@SecurityScheme(
+        name = "bearerAuth",
+        type = SecuritySchemeType.HTTP,
+        scheme = "bearer",
+        bearerFormat = "JWT",
+        in = SecuritySchemeIn.HEADER
+)
 public class OpenApiConfig {
+
+    @Value("${server.port:8082}")
+    private String serverPort = "8082";
 
     @Bean
     public OpenAPI examenServiceOpenAPI() {
         return new OpenAPI()
-                .info(new Info().title("Examen Service API").version("1.0"))
-                .servers(List.of(new Server().url("/").description("Current server")));
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
+                .info(new Info()
+                        .title("Examen Service API")
+                        .version("1.0")
+                        .description("""
+                                Microservice de gestion des examens et questions – plateforme Skillora.
+
+                                Pour tester les endpoints protégés : 1) POST /api/v1/auth/login sur user-service (8086) avec un compte existant ; 2) copier la valeur du champ 'token' ; 3) cliquer sur Authorize (cadenas) ; 4) coller le token SANS 'Bearer' et SANS guillemets ; 5) cliquer Authorize puis Close. Le token expire après 24 h. Authorize se fait séparément sur chaque page Swagger.
+                                """))
+                .servers(List.of(
+                        new Server().url("http://localhost:8089").description("Via Gateway (8089) - par défaut"),
+                        new Server().url("http://localhost:" + serverPort).description("Microservice direct (" + serverPort + ")")
+                ));
     }
 }

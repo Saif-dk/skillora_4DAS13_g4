@@ -12,5 +12,5 @@ public class ExamenRequest {
     @NotNull @Future private LocalDateTime dateExamen;
     @Positive private int duree;
     @NotBlank private String courseId;
-    @NotBlank private String teacherId;
+    private String teacherId;
 }

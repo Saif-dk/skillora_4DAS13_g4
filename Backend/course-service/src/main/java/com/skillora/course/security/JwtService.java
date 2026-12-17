@@ -19,25 +19,21 @@ public class JwtService {
 
     private final SecretKey signingKey;
     private final long expirationMs;
-    private final String issuer;
 
     public JwtService(
-            @Value("${jwt.secret}") String secret,
-            @Value("${jwt.expiration-ms}") long expirationMs,
-            @Value("${jwt.issuer}") String issuer
+            @Value("${app.jwt.secret}") String secret,
+            @Value("${jwt.expiration-ms:86400000}") long expirationMs
     ) {
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
-        this.issuer = issuer;
     }
 
-    public String generateToken(String email, Long userId, String role) {
+    public String generateToken(String email, String userId, String role) {
         Instant now = Instant.now();
         return Jwts.builder()
-                .issuer(issuer)
-                .subject(email)
+                .subject(userId)
                 .id(UUID.randomUUID().toString())
-                .claim("userId", userId)
+                .claim("email", email)
                 .claim("role", normalizeRole(role))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
@@ -48,7 +44,6 @@ public class JwtService {
     public Claims extractClaims(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
-                .requireIssuer(issuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -68,11 +63,12 @@ public class JwtService {
     }
 
     public AuthenticatedUser buildAuthenticatedUser(Claims claims) {
-        Object userIdClaim = claims.get("userId");
-        if (!(userIdClaim instanceof Number number)) {
-            throw new JwtException("Claim userId manquant dans le token");
+        String userId = claims.getSubject();
+        if (userId == null || userId.isBlank()) {
+            throw new JwtException("Claim sub (userId) manquant dans le token");
         }
-        return new AuthenticatedUser(number.longValue(), claims.getSubject(), normalizeRole(claims.get("role", String.class)));
+        String email = claims.get("email", String.class);
+        return new AuthenticatedUser(userId, email, normalizeRole(claims.get("role", String.class)));
     }
 
     private String normalizeRole(String role) {

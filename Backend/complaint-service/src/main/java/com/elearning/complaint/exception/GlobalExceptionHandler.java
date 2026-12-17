@@ -1,5 +1,7 @@
 package com.elearning.complaint.exception;
 
+import feign.FeignException;
+import feign.RetryableException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.JDBCConnectionException;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -75,6 +77,20 @@ public class GlobalExceptionHandler {
         String message = "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildBody(HttpStatus.BAD_REQUEST, "Bad Request", message, req.getRequestURI()));
+    }
+
+    @ExceptionHandler({
+            ServiceUnavailableException.class,
+            RetryableException.class,
+            FeignException.ServiceUnavailable.class,
+            FeignException.BadGateway.class,
+            FeignException.GatewayTimeout.class,
+            FeignException.FeignClientException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleUpstreamUnavailable(Exception ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(buildBody(HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                        "Service utilisateur temporairement indisponible", req.getRequestURI()));
     }
 
     @ExceptionHandler({

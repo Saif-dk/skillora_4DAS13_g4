@@ -1,5 +1,7 @@
 package tn.esprit.classe.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
@@ -21,16 +23,18 @@ import java.util.UUID;
 @RequestMapping("/api/v1/internal/dev")
 @Profile("dev")
 @RequiredArgsConstructor
+@Tag(name = "Dev (Simulation)", description = "Simulation de paiement en profil dev")
 public class DevController {
 
     private final PaymentEventService paymentEventService;
 
     @PostMapping("/simulate-payment/{enrollmentId}")
+    @Operation(summary = "Simuler un événement PaymentSucceeded pour une inscription (profil dev)")
     ResponseEntity<Map<String, Object>> simulatePayment(@PathVariable Long enrollmentId) {
         PaymentData data = new PaymentData();
         data.setPaymentId("payment-" + UUID.randomUUID());
         data.setEnrollmentId(enrollmentId);
-        data.setStudentId(0L);
+        data.setStudentId("0");
         data.setAmount(new BigDecimal("150.00"));
         data.setCurrency("EUR");
 

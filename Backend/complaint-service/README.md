@@ -471,3 +471,13 @@ Toutes les erreurs (sécurité `401`/`403`, validation `400`, métier `400`/`403
 | **Commun** | User / Auth (`user-service`) |
 
 **Encadrant** : Oussema Sellami
+
+---
+
+## 22. Communication inter-services
+
+`complaint-service` communique avec `user-service` selon deux modes :
+- **Synchrone (OpenFeign + Eureka)** : appelle `GET /api/v1/users/{id}/summary` sur `USER-SERVICE` (avec propagation du header `Authorization`) pour vérifier que le compte est `ACTIVE` à la création d'une réclamation (`503` si `user-service` est injoignable) et enrichir `GET /api/v1/complaints/{id}` avec `author` / `authorAvailable` (mode dégradé `200` si `user-service` est indisponible).
+- **Asynchrone (RabbitMQ)** : publie `complaint.created`, `complaint.status.changed` et `complaint.reply.added` après commit sur `skillora.events`, et consomme `user.#` sur `complaint-service.user-events` pour maintenir la table `blocked_users` vérifiée par `JwtAuthFilter`. Journal et statut d'intégration disponibles via `GET /api/v1/admin/complaints/events` et `GET /api/v1/admin/integration/status`.
+
+Pour l'architecture complète et les scénarios de test Swagger, voir [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).

@@ -20,6 +20,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
+    @ExceptionHandler(ForbiddenOperationException.class)
+    ResponseEntity<ApiErrorResponse> forbidden(ForbiddenOperationException exception) {
+        return build(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiErrorResponse> badRequest(BusinessException exception) {
         return build(HttpStatus.BAD_REQUEST, exception.getMessage());

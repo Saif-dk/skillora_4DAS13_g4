@@ -60,7 +60,7 @@ public class PostController {
             @PathVariable String id,
             @AuthenticationPrincipal AuthUser authUser
     ) {
-        return ResponseEntity.ok(postService.getPostById(id, authUser.userId()));
+        return ResponseEntity.ok(postService.getPostById(id, authUser));
     }
 
     /**

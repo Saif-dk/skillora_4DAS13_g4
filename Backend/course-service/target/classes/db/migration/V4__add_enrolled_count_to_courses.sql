@@ -1,0 +1,1 @@
+ALTER TABLE courses ADD COLUMN enrolled_count INTEGER NOT NULL DEFAULT 0;

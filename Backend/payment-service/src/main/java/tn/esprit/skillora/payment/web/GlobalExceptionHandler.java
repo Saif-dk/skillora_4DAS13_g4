@@ -1,9 +1,13 @@
 package tn.esprit.skillora.payment.web;
 
+import feign.FeignException;
+import feign.RetryableException;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.exception.ConflictException;
+import tn.esprit.skillora.payment.exception.ForbiddenOperationException;
 import tn.esprit.skillora.payment.exception.PaymentProviderException;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
+import tn.esprit.skillora.payment.exception.ServiceUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -13,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -59,6 +64,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PropertyReferenceException.class)
     ProblemDetail invalidSort(PropertyReferenceException e) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid sort property: " + e.getPropertyName());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail accessDenied(AccessDeniedException e) {
+        return problem(HttpStatus.FORBIDDEN, "Rôle insuffisant ou compte désactivé");
+    }
+
+    @ExceptionHandler(ForbiddenOperationException.class)
+    ProblemDetail forbiddenOperation(ForbiddenOperationException e) {
+        return problem(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    ProblemDetail serviceUnavailable(ServiceUnavailableException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    @ExceptionHandler({RetryableException.class, FeignException.ServiceUnavailable.class})
+    ProblemDetail feignUnavailable(FeignException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service distant temporairement indisponible");
     }
 
     @ExceptionHandler(Exception.class)

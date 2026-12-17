@@ -12,9 +12,11 @@ public interface EnrollmentService {
 
     List<EnrollmentResponse> findByClassroom(Long classroomId);
 
-    List<EnrollmentResponse> findByStudent(Long studentId);
+    List<EnrollmentResponse> findByStudent(String studentId);
 
     void cancel(Long enrollmentId);
 
-    EligibilityResponse eligibility(Long classroomId, Long studentId);
+    EligibilityResponse eligibility(Long classroomId, String studentId);
+
+    boolean hasActiveEnrollmentInCourse(Long courseId, String studentId);
 }

@@ -50,7 +50,7 @@ class ResourceServiceImplTest {
                 new CourseAccessPolicy());
         course = new Course();
         course.setId(1L);
-        course.setTeacherId(42L);
+        course.setTeacherId("teacher-42");
         course.setStatus(CourseStatus.PUBLISHED);
         course.setTitle("Java");
     }
@@ -62,7 +62,7 @@ class ResourceServiceImplTest {
 
         ResourceResponse response = service.createResource(
                 new ResourceCreateRequest(1L, null, "Support", ResourceType.PDF, "https://exemple.fr/pdf", "2MB"),
-                42L, "TEACHER");
+                "teacher-42", "TEACHER");
 
         assertThat(response.courseId()).isEqualTo(1L);
         assertThat(response.lessonId()).isNull();
@@ -78,7 +78,7 @@ class ResourceServiceImplTest {
 
         ResourceResponse response = service.createResource(
                 new ResourceCreateRequest(null, 2L, "Video", ResourceType.VIDEO, "https://exemple.fr/video", null),
-                42L, "TEACHER");
+                "teacher-42", "TEACHER");
 
         assertThat(response.courseId()).isNull();
         assertThat(response.lessonId()).isEqualTo(2L);
@@ -92,9 +92,9 @@ class ResourceServiceImplTest {
         ResourceCreateRequest both = new ResourceCreateRequest(
                 1L, 2L, "Support", ResourceType.PDF, "https://exemple.fr/pdf", null);
 
-        assertThatThrownBy(() -> service.createResource(none, 42L, "TEACHER"))
+        assertThatThrownBy(() -> service.createResource(none, "teacher-42", "TEACHER"))
                 .isInstanceOf(BusinessConflictException.class);
-        assertThatThrownBy(() -> service.createResource(both, 42L, "TEACHER"))
+        assertThatThrownBy(() -> service.createResource(both, "teacher-42", "TEACHER"))
                 .isInstanceOf(BusinessConflictException.class);
         verifyNoInteractions(resourceRepository);
     }
@@ -106,12 +106,12 @@ class ResourceServiceImplTest {
         ResourceCreateRequest request = new ResourceCreateRequest(
                 1L, null, "Support", ResourceType.PDF, "https://exemple.fr/pdf", null);
 
-        assertThatThrownBy(() -> service.createResource(request, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.createResource(request, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(resourceRepository, never()).save(any(Resource.class));
 
         when(resourceRepository.save(any(Resource.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        assertThat(service.createResource(request, 99L, "ADMIN").courseId()).isEqualTo(1L);
+        assertThat(service.createResource(request, "admin-99", "ADMIN").courseId()).isEqualTo(1L);
     }
 
     @Test
@@ -119,12 +119,12 @@ class ResourceServiceImplTest {
         Resource resource = resource(10L, course);
         when(resourceRepository.findById(10L)).thenReturn(Optional.of(resource));
 
-        assertThat(service.getResourceById(10L, 7L, "STUDENT").id()).isEqualTo(10L);
+        assertThat(service.getResourceById(10L, "user-7", "STUDENT").id()).isEqualTo(10L);
 
         course.setStatus(CourseStatus.DRAFT);
-        assertThatThrownBy(() -> service.getResourceById(10L, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.getResourceById(10L, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
-        assertThat(service.getResourceById(10L, 42L, "TEACHER").id()).isEqualTo(10L);
+        assertThat(service.getResourceById(10L, "teacher-42", "TEACHER").id()).isEqualTo(10L);
     }
 
     @Test
@@ -132,11 +132,11 @@ class ResourceServiceImplTest {
         Resource resource = resource(10L, course);
         when(resourceRepository.findById(10L)).thenReturn(Optional.of(resource));
 
-        assertThatThrownBy(() -> service.deleteResource(10L, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.deleteResource(10L, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(resourceRepository, never()).delete(any(Resource.class));
 
-        service.deleteResource(10L, 42L, "TEACHER");
+        service.deleteResource(10L, "teacher-42", "TEACHER");
         verify(resourceRepository).delete(resource);
     }
 

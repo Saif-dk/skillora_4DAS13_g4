@@ -1,12 +1,15 @@
 package tn.esprit.classe.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.classe.dto.EligibilityResponse;
 import tn.esprit.classe.dto.EnrollmentMapper;
 import tn.esprit.classe.dto.EnrollmentRequest;
 import tn.esprit.classe.dto.EnrollmentResponse;
+import tn.esprit.classe.event.ClasseDomainEvent;
+import tn.esprit.classe.event.EnrollmentLifecyclePayload;
 import tn.esprit.classe.exception.BusinessException;
 import tn.esprit.classe.exception.ConflictException;
 import tn.esprit.classe.exception.ResourceNotFoundException;
@@ -28,9 +31,13 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     private final EnrollmentRepository enrollmentRepository;
     private final ClassroomRepository classroomRepository;
+    private final UserDirectoryService userDirectoryService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Override
     public EnrollmentResponse enroll(Long classroomId, EnrollmentRequest request) {
+        userDirectoryService.verifyStudentActive(request.getStudentId());
+
         Classroom classroom = classroomRepository.findById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classe introuvable"));
         if (classroom.getStatus() != ClassroomStatus.ACTIVE) {
@@ -61,7 +68,17 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             enrollment.setEnrolledAt(LocalDateTime.now());
             enrollment.setStatus(EnrollmentStatus.PENDING_PAYMENT);
         }
-        return EnrollmentMapper.toResponse(enrollmentRepository.save(enrollment));
+        Enrollment saved = enrollmentRepository.save(enrollment);
+        applicationEventPublisher.publishEvent(new ClasseDomainEvent(
+                "class.enrollment.created",
+                new EnrollmentLifecyclePayload(
+                        saved.getId(),
+                        classroom.getId(),
+                        classroom.getCourseId(),
+                        saved.getStudentId()
+                )
+        ));
+        return EnrollmentMapper.toResponse(saved);
     }
 
     @Override
@@ -77,7 +94,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EnrollmentResponse> findByStudent(Long studentId) {
+    public List<EnrollmentResponse> findByStudent(String studentId) {
         return enrollmentRepository.findByStudentId(studentId).stream()
                 .map(EnrollmentMapper::toResponse)
                 .toList();
@@ -87,13 +104,25 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public void cancel(Long enrollmentId) {
         Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inscription introuvable"));
-        enrollment.setStatus(EnrollmentStatus.CANCELLED);
-        enrollmentRepository.save(enrollment);
+        if (enrollment.getStatus() != EnrollmentStatus.CANCELLED) {
+            enrollment.setStatus(EnrollmentStatus.CANCELLED);
+            Enrollment saved = enrollmentRepository.save(enrollment);
+            Classroom classroom = saved.getClassroom();
+            applicationEventPublisher.publishEvent(new ClasseDomainEvent(
+                    "class.enrollment.cancelled",
+                    new EnrollmentLifecyclePayload(
+                            saved.getId(),
+                            classroom != null ? classroom.getId() : null,
+                            classroom != null ? classroom.getCourseId() : null,
+                            saved.getStudentId()
+                    )
+            ));
+        }
     }
 
     @Override
     @Transactional(readOnly = true)
-    public EligibilityResponse eligibility(Long classroomId, Long studentId) {
+    public EligibilityResponse eligibility(Long classroomId, String studentId) {
         if (!classroomRepository.existsById(classroomId)) {
             throw new ResourceNotFoundException("Classe introuvable");
         }
@@ -103,5 +132,15 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 && enrollment.get().getStatus() == EnrollmentStatus.ACTIVE;
         String status = enrollment.map(value -> value.getStatus().name()).orElse(null);
         return new EligibilityResponse(eligible, status);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasActiveEnrollmentInCourse(Long courseId, String studentId) {
+        if (courseId == null || studentId == null || studentId.isBlank()) {
+            return false;
+        }
+        return enrollmentRepository.existsByClassroomCourseIdAndStudentIdAndStatus(
+                courseId, studentId, EnrollmentStatus.ACTIVE);
     }
 }

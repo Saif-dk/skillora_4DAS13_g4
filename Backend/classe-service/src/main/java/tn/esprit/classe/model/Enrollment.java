@@ -30,8 +30,8 @@ public class Enrollment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long studentId;
+    @Column(nullable = false, length = 64)
+    private String studentId;
 
     @Column(nullable = false)
     private LocalDateTime enrolledAt;

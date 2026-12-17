@@ -15,7 +15,7 @@ public class PaymentData {
 
     private String paymentId;
     private Long enrollmentId;
-    private Long studentId;
+    private String studentId;
     private BigDecimal amount;
     private String currency;
 }

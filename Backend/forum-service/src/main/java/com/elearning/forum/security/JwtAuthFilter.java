@@ -1,11 +1,13 @@
 package com.elearning.forum.security;
 
+import com.elearning.forum.repository.BlockedUserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -28,6 +30,16 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final BlockedUserRepository blockedUserRepository;
+
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/actuator")
+                || path.equals("/error")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs");
+    }
 
     @Override
     protected void doFilterInternal(
@@ -45,6 +57,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         final String token = authHeader.substring(7);
         AuthUser authUser = jwtService.extractAuthUser(token);
+
+        if (authUser != null && blockedUserRepository.existsById(authUser.userId())) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Compte désactivé\"}");
+            return;
+        }
 
         if (authUser != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             // Build authority as "ROLE_ADMIN", "ROLE_STUDENT", "ROLE_TEACHER"

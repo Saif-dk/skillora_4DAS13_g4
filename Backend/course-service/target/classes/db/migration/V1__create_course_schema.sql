@@ -5,7 +5,7 @@ CREATE TABLE courses (
     category VARCHAR(100),
     level VARCHAR(30),
     status VARCHAR(30) NOT NULL DEFAULT 'DRAFT',
-    teacher_id BIGINT NOT NULL,
+    teacher_id VARCHAR(64) NOT NULL,
     price NUMERIC(10,2),
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP

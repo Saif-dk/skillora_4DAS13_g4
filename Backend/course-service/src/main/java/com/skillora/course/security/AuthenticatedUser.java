@@ -1,4 +1,4 @@
 package com.skillora.course.security;
 
-public record AuthenticatedUser(Long userId, String email, String role) {
+public record AuthenticatedUser(String userId, String email, String role) {
 }

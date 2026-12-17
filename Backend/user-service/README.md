@@ -442,3 +442,13 @@ Le service expose les endpoints Spring Boot Actuator suivants (accessibles sans 
 | *(commun)* | User / Authentification (ce service) |
 
 **Encadrant :** Oussema Sellami
+
+---
+
+## 19. Communication inter-services
+
+`user-service` joue le rôle de **hub de notifications** et d'annuaire utilisateur de la plateforme :
+- **Synchrone (REST)** : expose `GET /api/v1/users/{id}/summary` (pour `complaint-service`, `classe-service`, `payment-service`) et `GET /api/v1/users/{id}/public` (pour l'enrichissement public des auteurs côté `forum-service`).
+- **Asynchrone (RabbitMQ `skillora.events`)** : publie `user.activated`, `user.deactivated` et `user.deleted` (y compris sur `DELETE /api/v1/users/me`) ; consomme `complaint.#` sur `user-service.complaint-events` et `payment.#`, `class.#`, `course.#`, `exam.#`, `forum.#` sur `user-service.notifications` pour créer les notifications utilisateur (`GET /api/v1/users/me/notifications`, `PATCH /api/v1/users/me/notifications/{id}/read`). Le journal des événements est consultable via `GET /api/v1/admin/users/events`.
+
+Pour l'architecture complète et les scénarios de test Swagger, voir [Backend/README-COMMUNICATION.md](../README-COMMUNICATION.md).

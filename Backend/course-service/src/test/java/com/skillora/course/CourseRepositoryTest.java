@@ -34,15 +34,15 @@ class CourseRepositoryTest {
     @Test
     void shouldFindCoursesByStatusTeacherAndSearch() {
         courseRepository.saveAll(List.of(
-                newCourse("Java de base", CourseStatus.DRAFT, 1L),
-                newCourse("Spring avance", CourseStatus.PUBLISHED, 2L)
+                newCourse("Java de base", CourseStatus.DRAFT, "teacher-1"),
+                newCourse("Spring avance", CourseStatus.PUBLISHED, "teacher-2")
         ));
         courseRepository.flush();
 
         assertThat(courseRepository.findByStatus(CourseStatus.DRAFT))
                 .extracting(Course::getTitle)
                 .containsExactly("Java de base");
-        assertThat(courseRepository.findByTeacherId(2L))
+        assertThat(courseRepository.findByTeacherId("teacher-2"))
                 .extracting(Course::getTitle)
                 .containsExactly("Spring avance");
         assertThat(courseRepository.search(null, null, null, null, "java"))
@@ -52,7 +52,7 @@ class CourseRepositoryTest {
 
     @Test
     void shouldFindLessonsAndResourcesByRelationships() {
-        Course course = newCourse("Java", CourseStatus.DRAFT, 1L);
+        Course course = newCourse("Java", CourseStatus.DRAFT, "teacher-1");
 
         Lesson setup = new Lesson();
         setup.setTitle("Setup");
@@ -83,7 +83,7 @@ class CourseRepositoryTest {
                 .containsExactly("Support");
     }
 
-    private Course newCourse(String title, CourseStatus status, Long teacherId) {
+    private Course newCourse(String title, CourseStatus status, String teacherId) {
         Course course = new Course();
         course.setTitle(title);
         course.setDescription("Description de " + title);

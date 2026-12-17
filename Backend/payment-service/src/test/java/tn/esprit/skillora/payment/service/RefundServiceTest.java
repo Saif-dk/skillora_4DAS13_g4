@@ -18,7 +18,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
+import tn.esprit.skillora.payment.event.PaymentDomainEvent;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -37,6 +39,7 @@ class RefundServiceTest {
     @Mock RefundRepository refunds;
     @Mock InvoiceRepository invoices;
     @Mock PaymentGateway gateway;
+    @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks RefundService service;
 
     private Payment payment(PaymentStatus status) {
@@ -63,6 +66,7 @@ class RefundServiceTest {
         assertEquals(0, new BigDecimal("40.00").compareTo(p.getRefundedAmount()));
         assertEquals(PaymentStatus.PARTIALLY_REFUNDED, response.paymentStatus());
         verify(gateway).refund("REF", new BigDecimal("40.00"), "EUR");
+        verify(eventPublisher).publishEvent(any(PaymentDomainEvent.class));
     }
 
     @Test
@@ -78,6 +82,7 @@ class RefundServiceTest {
 
         assertEquals(PaymentStatus.REFUNDED, p.getStatus());
         assertEquals(InvoiceStatus.REFUNDED, invoice.getStatus());
+        verify(eventPublisher).publishEvent(any(PaymentDomainEvent.class));
     }
 
     @Test

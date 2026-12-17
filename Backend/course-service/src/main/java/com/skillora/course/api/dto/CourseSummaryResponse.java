@@ -12,7 +12,7 @@ public record CourseSummaryResponse(
         String level,
         CourseStatus status,
         BigDecimal price,
-        Long teacherId,
+        String teacherId,
         LocalDateTime createdAt
 ) {
 }

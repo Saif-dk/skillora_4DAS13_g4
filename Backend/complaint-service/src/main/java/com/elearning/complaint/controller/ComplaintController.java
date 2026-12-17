@@ -40,9 +40,10 @@ public class ComplaintController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Réclamation créée avec succès"),
             @ApiResponse(responseCode = "400", description = "Données invalides ou UUID de catégorie mal formé"),
-            @ApiResponse(responseCode = "401", description = "Non authentifié (token JWT manquant ou invalide)"),
-            @ApiResponse(responseCode = "403", description = "Interdit aux administrateurs (ADMIN)"),
-            @ApiResponse(responseCode = "404", description = "Catégorie introuvable")
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Compte désactivé ou rôle insuffisant (interdit aux administrateurs ADMIN)"),
+            @ApiResponse(responseCode = "404", description = "Catégorie ou utilisateur introuvable"),
+            @ApiResponse(responseCode = "503", description = "Service utilisateur temporairement indisponible")
     })
     public ResponseEntity<ComplaintResponse> createComplaint(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(

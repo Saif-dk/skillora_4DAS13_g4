@@ -43,7 +43,7 @@ class LessonServiceImplTest {
         service = new LessonServiceImpl(lessonRepository, courseRepository, new CourseAccessPolicy());
         course = new Course();
         course.setId(1L);
-        course.setTeacherId(42L);
+        course.setTeacherId("teacher-42");
         course.setStatus(CourseStatus.DRAFT);
         course.setTitle("Java");
     }
@@ -56,7 +56,7 @@ class LessonServiceImplTest {
         when(lessonRepository.save(any(Lesson.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         LessonResponse response = service.addLesson(1L,
-                new LessonCreateRequest("Setup", "Contenu", 1), 42L, "TEACHER");
+                new LessonCreateRequest("Setup", "Contenu", 1), "teacher-42", "TEACHER");
 
         assertThat(response.courseId()).isEqualTo(1L);
         assertThat(response.position()).isEqualTo(1);
@@ -72,7 +72,7 @@ class LessonServiceImplTest {
         when(lessonRepository.save(any(Lesson.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         LessonResponse response = service.addLesson(1L,
-                new LessonCreateRequest("Conclusion", "Contenu", null), 42L, "TEACHER");
+                new LessonCreateRequest("Conclusion", "Contenu", null), "teacher-42", "TEACHER");
 
         assertThat(response.position()).isEqualTo(3);
     }
@@ -82,7 +82,7 @@ class LessonServiceImplTest {
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
 
         assertThatThrownBy(() -> service.addLesson(1L,
-                new LessonCreateRequest("Setup", "Contenu", 1), 7L, "STUDENT"))
+                new LessonCreateRequest("Setup", "Contenu", 1), "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(lessonRepository, never()).save(any(Lesson.class));
     }
@@ -96,14 +96,14 @@ class LessonServiceImplTest {
         when(lessonRepository.save(any(Lesson.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         LessonResponse response = service.updateLesson(11L,
-                new LessonUpdateRequest("Intro modifiee", "Nouveau contenu", 1), 42L, "TEACHER");
+                new LessonUpdateRequest("Intro modifiee", "Nouveau contenu", 1), "teacher-42", "TEACHER");
 
         assertThat(response.position()).isEqualTo(1);
         assertThat(response.title()).isEqualTo("Intro modifiee");
         assertThat(target.getPosition()).isEqualTo(1);
         assertThat(first.getPosition()).isEqualTo(2);
         assertThatThrownBy(() -> service.updateLesson(11L,
-                new LessonUpdateRequest("Interdit", null, 1), 7L, "STUDENT"))
+                new LessonUpdateRequest("Interdit", null, 1), "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
     }
 
@@ -115,7 +115,7 @@ class LessonServiceImplTest {
         when(lessonRepository.findByCourseIdOrderByPositionAsc(1L)).thenReturn(List.of(target, second));
         when(lessonRepository.save(any(Lesson.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        LessonResponse response = service.reorderLesson(10L, 2, 42L, "TEACHER");
+        LessonResponse response = service.reorderLesson(10L, 2, "teacher-42", "TEACHER");
 
         assertThat(response.position()).isEqualTo(2);
         assertThat(second.getPosition()).isEqualTo(1);
@@ -128,11 +128,11 @@ class LessonServiceImplTest {
         when(lessonRepository.findByCourseIdOrderByPositionAsc(1L))
                 .thenReturn(List.of(lesson(11L, 2)));
 
-        assertThatThrownBy(() -> service.deleteLesson(10L, 7L, "STUDENT"))
+        assertThatThrownBy(() -> service.deleteLesson(10L, "user-7", "STUDENT"))
                 .isInstanceOf(ForbiddenOperationException.class);
         verify(lessonRepository, never()).delete(any(Lesson.class));
 
-        service.deleteLesson(10L, 42L, "TEACHER");
+        service.deleteLesson(10L, "teacher-42", "TEACHER");
         verify(lessonRepository).delete(target);
     }
 

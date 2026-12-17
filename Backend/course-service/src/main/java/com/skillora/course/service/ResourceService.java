@@ -5,9 +5,9 @@ import com.skillora.course.api.dto.ResourceResponse;
 
 public interface ResourceService {
 
-    ResourceResponse createResource(ResourceCreateRequest request, Long userId, String role);
+    ResourceResponse createResource(ResourceCreateRequest request, String userId, String role);
 
-    ResourceResponse getResourceById(Long resourceId, Long userId, String role);
+    ResourceResponse getResourceById(Long resourceId, String userId, String role);
 
-    void deleteResource(Long resourceId, Long userId, String role);
+    void deleteResource(Long resourceId, String userId, String role);
 }

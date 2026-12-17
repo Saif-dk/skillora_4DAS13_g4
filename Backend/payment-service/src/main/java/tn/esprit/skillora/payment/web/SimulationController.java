@@ -2,6 +2,8 @@ package tn.esprit.skillora.payment.web;
 
 import tn.esprit.skillora.payment.dto.ProviderOutcome;
 import tn.esprit.skillora.payment.service.PaymentSettlementService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +21,7 @@ import java.util.Map;
 @Profile("dev")
 @RestController
 @RequestMapping("/api/dev/payments")
+@Tag(name = "Dev (Simulation)", description = "Simulation du prestataire de paiement (profil dev)")
 public class SimulationController {
 
     private final PaymentSettlementService settlement;
@@ -28,6 +31,7 @@ public class SimulationController {
     }
 
     @PostMapping("/{reference}/simulate")
+    @Operation(summary = "Simuler le résultat d'un paiement (profil dev)")
     public ResponseEntity<Map<String, Object>> simulate(
             @PathVariable("reference") String reference,
             @RequestParam(name = "outcome", defaultValue = "SUCCESS") ProviderOutcome outcome) {

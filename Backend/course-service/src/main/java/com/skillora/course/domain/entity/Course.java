@@ -44,11 +44,14 @@ public class Course {
     @Column(name = "status", nullable = false, length = 30)
     private CourseStatus status = CourseStatus.DRAFT;
 
-    @Column(name = "teacher_id", nullable = false)
-    private Long teacherId;
+    @Column(name = "teacher_id", nullable = false, length = 64)
+    private String teacherId;
 
     @Column(name = "price", precision = 10, scale = 2)
     private BigDecimal price;
+
+    @Column(name = "enrolled_count", nullable = false)
+    private int enrolledCount = 0;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -123,11 +126,11 @@ public class Course {
         this.status = status;
     }
 
-    public Long getTeacherId() {
+    public String getTeacherId() {
         return teacherId;
     }
 
-    public void setTeacherId(Long teacherId) {
+    public void setTeacherId(String teacherId) {
         this.teacherId = teacherId;
     }
 
@@ -137,6 +140,14 @@ public class Course {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public int getEnrolledCount() {
+        return enrolledCount;
+    }
+
+    public void setEnrolledCount(int enrolledCount) {
+        this.enrolledCount = enrolledCount;
     }
 
     public LocalDateTime getCreatedAt() {

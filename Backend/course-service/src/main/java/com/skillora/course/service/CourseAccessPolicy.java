@@ -21,7 +21,7 @@ public class CourseAccessPolicy {
         return ADMIN_ROLE.equals(normalized);
     }
 
-    public boolean canView(Course course, Long userId, String role) {
+    public boolean canView(Course course, String userId, String role) {
         if (course == null) {
             return false;
         }
@@ -30,26 +30,26 @@ public class CourseAccessPolicy {
                 || course.getStatus() == CourseStatus.PUBLISHED;
     }
 
-    public boolean canModify(Course course, Long userId, String role) {
+    public boolean canModify(Course course, String userId, String role) {
         if (course == null) {
             return false;
         }
         return isAdmin(role) || isOwner(course, userId);
     }
 
-    public void requireCanView(Course course, Long userId, String role) {
+    public void requireCanView(Course course, String userId, String role) {
         if (!canView(course, userId, role)) {
             throw new ForbiddenOperationException("Acces interdit a ce cours");
         }
     }
 
-    public void requireCanModify(Course course, Long userId, String role) {
+    public void requireCanModify(Course course, String userId, String role) {
         if (!canModify(course, userId, role)) {
             throw new ForbiddenOperationException("Modification interdite sur ce cours");
         }
     }
 
-    private boolean isOwner(Course course, Long userId) {
+    private boolean isOwner(Course course, String userId) {
         return userId != null && userId.equals(course.getTeacherId());
     }
 }

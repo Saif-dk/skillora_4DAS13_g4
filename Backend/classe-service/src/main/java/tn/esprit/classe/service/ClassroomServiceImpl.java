@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.classe.client.CourseClient;
+import tn.esprit.classe.client.CourseDto;
 import tn.esprit.classe.dto.ClassroomMapper;
 import tn.esprit.classe.dto.ClassroomRequest;
 import tn.esprit.classe.dto.ClassroomResponse;
@@ -29,13 +30,19 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final ClassroomRepository classroomRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final CourseClient courseClient;
+    private final UserDirectoryService userDirectoryService;
 
     @Value("${services.cours.check-enabled:true}")
-    private boolean courseCheckEnabled;
+    private boolean courseCheckEnabled = true;
+
+    public void setCourseCheckEnabled(boolean courseCheckEnabled) {
+        this.courseCheckEnabled = courseCheckEnabled;
+    }
 
     @Override
     public ClassroomResponse create(ClassroomRequest request) {
-        checkCourseExists(request.getCourseId());
+        userDirectoryService.verifyTeacherOrAdmin(request.getInstructorId());
+        checkCourseExistsAndPublished(request.getCourseId());
         Classroom classroom = new Classroom();
         applyRequest(classroom, request);
         classroom.setStatus(ClassroomStatus.ACTIVE);
@@ -44,13 +51,13 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClassroomResponse> findAll(Long courseId, Long instructorId) {
+    public List<ClassroomResponse> findAll(Long courseId, String instructorId) {
         List<Classroom> classrooms;
-        if (courseId != null && instructorId != null) {
+        if (courseId != null && instructorId != null && !instructorId.isBlank()) {
             classrooms = classroomRepository.findByCourseIdAndInstructorId(courseId, instructorId);
         } else if (courseId != null) {
             classrooms = classroomRepository.findByCourseId(courseId);
-        } else if (instructorId != null) {
+        } else if (instructorId != null && !instructorId.isBlank()) {
             classrooms = classroomRepository.findByInstructorId(instructorId);
         } else {
             classrooms = classroomRepository.findAll();
@@ -67,7 +74,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     @Override
     public ClassroomResponse update(Long id, ClassroomRequest request) {
         Classroom classroom = findEntityById(id);
-        checkCourseExists(request.getCourseId());
+        checkCourseExistsAndPublished(request.getCourseId());
         long activeEnrollments = enrollmentRepository.countByClassroomIdAndStatusNot(id, EnrollmentStatus.CANCELLED);
         if (activeEnrollments > request.getCapacity()) {
             throw new ConflictException("La capacité ne peut pas être inférieure au nombre d'inscriptions actives");
@@ -103,19 +110,27 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setCapacity(request.getCapacity());
     }
 
-    private void checkCourseExists(Long courseId) {
+    private void checkCourseExistsAndPublished(Long courseId) {
         if (!courseCheckEnabled) {
             return;
         }
+        CourseDto course;
         try {
-            courseClient.getCourseById(courseId);
+            course = courseClient.getCourseById(courseId);
         } catch (FeignException exception) {
             if (exception.status() == 404) {
                 throw new ResourceNotFoundException("Cours introuvable");
             }
-            throw new ServiceUnavailableException("Service Cours indisponible");
+            if (exception.status() == 403) {
+                throw new ConflictException("Le cours n'est pas publié");
+            }
+            throw new ServiceUnavailableException("Service cours temporairement indisponible");
         } catch (RuntimeException exception) {
-            throw new ServiceUnavailableException("Service Cours indisponible");
+            throw new ServiceUnavailableException("Service cours temporairement indisponible");
+        }
+
+        if (course == null || !"PUBLISHED".equalsIgnoreCase(course.getStatus())) {
+            throw new ConflictException("Le cours n'est pas publié");
         }
     }
 }

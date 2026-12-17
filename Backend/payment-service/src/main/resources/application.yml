@@ -25,6 +25,29 @@ spring:
     problemdetails:
       enabled: true
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+            logger-level: basic
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 2000
+    listener:
+      simple:
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000
+        default-requeue-rejected: false
+
 # ==========================================
 # EUREKA REGISTRATION (same server as the other microservices)
 # ==========================================
@@ -36,8 +59,12 @@ eureka:
     fetch-registry: true
     healthcheck:
       enabled: true
+    instance-info-replication-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
   instance:
     prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
 
 # ==========================================
 # ACTUATOR
@@ -50,6 +77,9 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    rabbit:
+      enabled: false               # RabbitMQ arrete ne doit pas faire passer le service en DOWN dans Eureka
   info:
     env:
       enabled: true
@@ -61,6 +91,13 @@ info:
     description: Microservice de gestion des paiements
 
 # ==========================================
+# JWT (validation seule, meme secret que user-service)
+# ==========================================
+app:
+  jwt:
+    secret: ${JWT_SECRET:ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!}
+
+# ==========================================
 # PAYMENT SETTINGS
 # ==========================================
 payment:
@@ -70,3 +107,22 @@ payment:
   checkout-base-url: ${PAYMENT_CHECKOUT_URL:http://localhost:4200/checkout}
   pending-expiry-minutes: 30
   expiry-check-interval-ms: 60000
+
+# ==========================================
+# SWAGGER UI
+# ==========================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true
+
+services:
+  user:
+    check-enabled: true
+  course:
+    check-enabled: true
+  classe:
+    check-enabled: true
+

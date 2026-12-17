@@ -2,6 +2,10 @@ package tn.esprit.skillora.payment.web;
 
 import tn.esprit.skillora.payment.dto.InvoiceFile;
 import tn.esprit.skillora.payment.service.InvoiceService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/invoices")
+@Tag(name = "Factures", description = "Téléchargement des factures PDF")
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
@@ -23,6 +28,13 @@ public class InvoiceController {
 
     /** Download an invoice as PDF (200, 404). */
     @GetMapping("/{id}/download")
+    @Operation(summary = "Télécharger une facture au format PDF")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "PDF généré"),
+            @ApiResponse(responseCode = "401", description = "Token absent, invalide ou expiré : faire Authorize"),
+            @ApiResponse(responseCode = "403", description = "Compte désactivé"),
+            @ApiResponse(responseCode = "404", description = "Facture introuvable")
+    })
     public ResponseEntity<byte[]> download(@PathVariable("id") Long id) {
         InvoiceFile file = invoiceService.download(id);
         return ResponseEntity.ok()

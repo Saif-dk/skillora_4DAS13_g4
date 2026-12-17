@@ -34,7 +34,7 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
-    public List<LessonResponse> listLessons(Long courseId, Long userId, String role) {
+    public List<LessonResponse> listLessons(Long courseId, String userId, String role) {
         Course course = findCourse(courseId);
         accessPolicy.requireCanView(course, userId, role);
         return LessonMapper.toResponses(lessonRepository.findByCourseIdOrderByPositionAsc(courseId));
@@ -42,7 +42,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
-    public LessonResponse addLesson(Long courseId, LessonCreateRequest request, Long userId, String role) {
+    public LessonResponse addLesson(Long courseId, LessonCreateRequest request, String userId, String role) {
         Course course = findCourse(courseId);
         accessPolicy.requireCanModify(course, userId, role);
 
@@ -57,7 +57,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
-    public LessonResponse updateLesson(Long lessonId, LessonUpdateRequest request, Long userId, String role) {
+    public LessonResponse updateLesson(Long lessonId, LessonUpdateRequest request, String userId, String role) {
         Lesson lesson = findLesson(lessonId);
         Course course = requireCourse(lesson);
         accessPolicy.requireCanModify(course, userId, role);
@@ -74,7 +74,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
-    public LessonResponse reorderLesson(Long lessonId, Integer newPosition, Long userId, String role) {
+    public LessonResponse reorderLesson(Long lessonId, Integer newPosition, String userId, String role) {
         Lesson lesson = findLesson(lessonId);
         LessonUpdateRequest request = new LessonUpdateRequest(
                 lesson.getTitle(), lesson.getContent(), newPosition);
@@ -83,7 +83,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     @Transactional
-    public void deleteLesson(Long lessonId, Long userId, String role) {
+    public void deleteLesson(Long lessonId, String userId, String role) {
         Lesson lesson = findLesson(lessonId);
         Course course = requireCourse(lesson);
         accessPolicy.requireCanModify(course, userId, role);
