@@ -17,28 +17,30 @@ class InternalEndpointBlockingFilterTest {
     private final InternalEndpointBlockingFilter filter = new InternalEndpointBlockingFilter();
 
     @Test
-    void blocksInternalCourseAndEnrollmentPathsWith404() {
-        assertBlocked("/api/v1/internal/courses/1");
-        assertBlocked("/api/v1/internal/enrollments/active?courseId=1&studentId=u1");
-        assertBlocked("/api/v1/internal");
+    void forwardsInternalPathsByDefaultForSwaggerTesting() {
+        assertForwarded("/api/v1/internal/courses/1");
+        assertForwarded("/api/v1/internal/enrollments/active?courseId=1&studentId=u1");
+        assertForwarded("/api/v1/courses/1");
     }
 
     @Test
-    void forwardsPublicAndStandardApiPaths() {
+    void blocksInternalPathsOnlyWhenExplicitlyEnabled() {
+        InternalEndpointBlockingFilter strictFilter = new InternalEndpointBlockingFilter(true);
         AtomicBoolean invoked = new AtomicBoolean(false);
         MockServerWebExchange exchange =
-                MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/courses/1").build());
+                MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/internal/courses/1").build());
         WebFilterChain chain = ex -> {
             invoked.set(true);
             return Mono.empty();
         };
 
-        filter.filter(exchange, chain).block();
+        strictFilter.filter(exchange, chain).block();
 
-        assertTrue(invoked.get());
+        assertFalse(invoked.get());
+        assertEquals(HttpStatus.NOT_FOUND, exchange.getResponse().getStatusCode());
     }
 
-    private void assertBlocked(String uri) {
+    private void assertForwarded(String uri) {
         AtomicBoolean invoked = new AtomicBoolean(false);
         MockServerWebExchange exchange =
                 MockServerWebExchange.from(MockServerHttpRequest.get(uri).build());
@@ -49,7 +51,6 @@ class InternalEndpointBlockingFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertFalse(invoked.get());
-        assertEquals(HttpStatus.NOT_FOUND, exchange.getResponse().getStatusCode());
+        assertTrue(invoked.get());
     }
 }

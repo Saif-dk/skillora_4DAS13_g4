@@ -164,6 +164,39 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void publishPersistsPublishedStatusUpdatedAtAndFlushes() {
+        Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CourseResponse response = service.publishCourse(1L, "teacher-42", "TEACHER");
+
+        ArgumentCaptor<Course> captor = ArgumentCaptor.forClass(Course.class);
+        verify(courseRepository).save(captor.capture());
+        verify(courseRepository).flush();
+        assertThat(captor.getValue().getStatus()).isEqualTo(CourseStatus.PUBLISHED);
+        assertThat(captor.getValue().getUpdatedAt()).isNotNull();
+        assertThat(response.status()).isEqualTo(CourseStatus.PUBLISHED);
+        assertThat(response.updatedAt()).isNotNull();
+        verify(applicationEventPublisher).publishEvent(new CourseDomainEvent(
+                "course.published",
+                new CourseLifecyclePayload(1L, "teacher-42", "Java")));
+    }
+
+    @Test
+    void publishChecksExistenceAndOwnership() {
+        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.publishCourse(99L, "teacher-42", "TEACHER"))
+                .isInstanceOf(com.skillora.course.api.exception.ResourceNotFoundException.class);
+
+        Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));
+        assertThatThrownBy(() -> service.publishCourse(1L, "other-teacher", "TEACHER"))
+                .isInstanceOf(ForbiddenOperationException.class);
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
     void adminCanPublishOtherTeachersCourse() {
         Course draft = course(1L, "teacher-42", CourseStatus.DRAFT);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(draft));

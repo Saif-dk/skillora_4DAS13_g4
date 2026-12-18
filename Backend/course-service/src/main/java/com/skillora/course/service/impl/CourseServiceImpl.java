@@ -112,7 +112,9 @@ public class CourseServiceImpl implements CourseService {
             throw new BusinessConflictException("Transition de publication invalide pour ce cours");
         }
         course.setStatus(CourseStatus.PUBLISHED);
+        course.setUpdatedAt(LocalDateTime.now());
         Course saved = courseRepository.save(course);
+        courseRepository.flush();
         applicationEventPublisher.publishEvent(new CourseDomainEvent(
                 "course.published",
                 new CourseLifecyclePayload(saved.getId(), saved.getTeacherId(), saved.getTitle())));

@@ -11,5 +11,6 @@ com\skillora\course\GlobalExceptionHandlerTest$TestController.class
 com\skillora\course\event\PaymentSucceededListenerTest.class
 com\skillora\course\api\SecurityConfigTest.class
 com\skillora\course\CourseRepositoryTest.class
+com\skillora\course\api\CoursePublishIntegrationTest.class
 com\skillora\course\api\ResourceControllerTest.class
 com\skillora\course\service\CourseAccessPolicyTest.class
