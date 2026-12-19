@@ -1,7 +1,7 @@
 package tn.esprit.skillora.payment.service;
 
 import tn.esprit.skillora.payment.config.PaymentProperties;
-import tn.esprit.skillora.payment.client.CourseClient;
+import tn.esprit.skillora.payment.client.PaymentCheckResponse;
 import tn.esprit.skillora.payment.client.CourseInfo;
 import tn.esprit.skillora.payment.domain.Payment;
 import tn.esprit.skillora.payment.domain.PaymentMethod;
@@ -27,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -44,23 +45,25 @@ class PaymentServiceTest {
     @Mock InvoiceRepository invoices;
     @Mock PaymentGateway gateway;
     @Mock PaymentSettlementService settlement;
-    @Mock CourseClient courseClient;
+    @Mock CourseCommunicationService courseCommunication;
+    @Mock ClassroomCommunicationService classroomCommunication;
 
     private PaymentService service;
     private final InitiatePaymentRequest request =
-            new InitiatePaymentRequest("u1", "Alice", 5L, "Untrusted title", null,
+            new InitiatePaymentRequest("u1", "Alice", "5", "Untrusted title", "20",
                     new BigDecimal("150"), null, PaymentMethod.CARD);
     private final AuthUser owner = new AuthUser("u1", "alice@example.test", "STUDENT");
 
     @BeforeEach
     void setUp() {
-        service = new PaymentService(payments, invoices, gateway, settlement, new PaymentProperties(), courseClient);
+        service = new PaymentService(payments, invoices, gateway, settlement, new PaymentProperties(),
+                courseCommunication, classroomCommunication);
     }
 
     @Test
     void initiateCreatesPendingPaymentAndOpensItAtTheProvider() {
         stubPublishedCourse();
-        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq(5L), any())).thenReturn(false);
+        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq("5"), any())).thenReturn(false);
         when(payments.saveAndFlush(any(Payment.class))).thenAnswer(inv -> {
             Payment p = inv.getArgument(0);
             ReflectionTestUtils.setField(p, "id", 10L);
@@ -69,7 +72,7 @@ class PaymentServiceTest {
         when(payments.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
         when(gateway.createCharge(any())).thenReturn(new ChargeSession("SIM-1", "http://pay/SIM-1"));
 
-        PaymentResponse response = service.initiate(request, owner);
+        PaymentResponse response = service.initiate(request, owner, "checkout-1");
 
         assertEquals(PaymentStatus.PENDING, response.status());
         assertEquals(0, new BigDecimal("150.00").compareTo(response.amount()));
@@ -83,9 +86,9 @@ class PaymentServiceTest {
     @Test
     void initiateRefusesASecondLivePaymentForTheSameCourse() {
         stubPublishedCourse();
-        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq(5L), any())).thenReturn(true);
+        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq("5"), any())).thenReturn(true);
 
-        assertThrows(ConflictException.class, () -> service.initiate(request, owner));
+        assertThrows(ConflictException.class, () -> service.initiate(request, owner, "checkout-2"));
         verify(payments, never()).saveAndFlush(any(Payment.class));
         verify(gateway, never()).createCharge(any());
     }
@@ -93,7 +96,7 @@ class PaymentServiceTest {
     @Test
     void providerFailureMarksPaymentFailedAndIsPropagated() {
         stubPublishedCourse();
-        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq(5L), any())).thenReturn(false);
+        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq("5"), any())).thenReturn(false);
         when(payments.saveAndFlush(any(Payment.class))).thenAnswer(inv -> {
             Payment p = inv.getArgument(0);
             ReflectionTestUtils.setField(p, "id", 10L);
@@ -101,8 +104,8 @@ class PaymentServiceTest {
         });
         when(gateway.createCharge(any())).thenThrow(new PaymentProviderException("boom"));
 
-        assertThrows(PaymentProviderException.class, () -> service.initiate(request, owner));
-        verify(settlement).markFailed(eq(10L), contains("boom"));
+        assertThrows(PaymentProviderException.class, () -> service.initiate(request, owner, "checkout-3"));
+        verify(settlement).markFailed(eq(10L), contains("boom"), eq("PROVIDER_ERROR"));
     }
 
     @Test
@@ -121,34 +124,90 @@ class PaymentServiceTest {
     @Test
     void initiateRejectsPaymentForAnotherStudent() {
         assertThrows(AccessDeniedException.class, () -> service.initiate(request,
-                new AuthUser("u2", "bob@example.test", "STUDENT")));
+                new AuthUser("u2", "bob@example.test", "STUDENT"), "checkout-6"));
         verify(payments, never()).saveAndFlush(any(Payment.class));
         verify(gateway, never()).createCharge(any());
     }
 
     @Test
     void initiateRejectsUnpublishedCourse() {
-        when(courseClient.getCourse(5L))
-                .thenReturn(new CourseInfo(5L, "Java", "DRAFT", new BigDecimal("150.00")));
+        stubClassroomCheck();
+        when(courseCommunication.getCourse("5"))
+                .thenReturn(new CourseInfo("5", "Java", "DRAFT", new BigDecimal("150.00"), "EUR"));
 
-        assertThrows(ConflictException.class, () -> service.initiate(request, owner));
+        assertThrows(ConflictException.class, () -> service.initiate(request, owner, "checkout-4"));
         verify(payments, never()).saveAndFlush(any(Payment.class));
         verify(gateway, never()).createCharge(any());
     }
 
     @Test
     void initiateRejectsAmountThatDoesNotMatchCoursePrice() {
-        when(courseClient.getCourse(5L))
-                .thenReturn(new CourseInfo(5L, "Java", "PUBLISHED", new BigDecimal("49.99")));
+        stubClassroomCheck();
+        when(courseCommunication.getCourse("5"))
+                .thenReturn(new CourseInfo("5", "Java", "PUBLISHED", new BigDecimal("49.99"), "EUR"));
 
-        assertThrows(ConflictException.class, () -> service.initiate(request, owner));
+        assertThrows(ConflictException.class, () -> service.initiate(request, owner, "checkout-5"));
+        verify(payments, never()).saveAndFlush(any(Payment.class));
+        verify(gateway, never()).createCharge(any());
+    }
+
+    @Test
+    void initiateRejectsCurrencyThatDoesNotMatchCourseCurrency() {
+        stubClassroomCheck();
+        when(courseCommunication.getCourse("5"))
+                .thenReturn(new CourseInfo("5", "Java", "PUBLISHED", new BigDecimal("150.00"), "USD"));
+
+        assertThrows(ConflictException.class, () -> service.initiate(request, owner, "checkout-currency"));
         verify(payments, never()).saveAndFlush(any(Payment.class));
         verify(gateway, never()).createCharge(any());
     }
 
     private void stubPublishedCourse() {
-        when(courseClient.getCourse(5L))
-                .thenReturn(new CourseInfo(5L, "Java", "PUBLISHED", new BigDecimal("150.00")));
+        stubClassroomCheck();
+        when(courseCommunication.getCourse("5"))
+                .thenReturn(new CourseInfo("5", "Java", "PUBLISHED", new BigDecimal("150.00"), "EUR"));
+    }
+
+    private void stubClassroomCheck() {
+        when(classroomCommunication.checkEnrollment("20", "u1", "5"))
+                .thenReturn(new PaymentCheckResponse(true, true, "PENDING_PAYMENT", "5", "1", true));
+    }
+
+    @Test
+    void repeatedIdempotencyKeyReturnsTheOriginalCheckoutWithoutChargingAgain() {
+        stubPublishedCourse();
+        when(payments.existsByStudentIdAndCourseIdAndStatusIn(eq("u1"), eq("5"), any())).thenReturn(false);
+        AtomicReference<Payment> created = new AtomicReference<>();
+        when(payments.findByStudentIdAndIdempotencyKey("u1", "same-key"))
+                .thenAnswer(invocation -> Optional.ofNullable(created.get()));
+        when(payments.saveAndFlush(any(Payment.class))).thenAnswer(invocation -> {
+            Payment payment = invocation.getArgument(0);
+            ReflectionTestUtils.setField(payment, "id", 12L);
+            created.set(payment);
+            return payment;
+        });
+        when(payments.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(gateway.createCharge(any())).thenReturn(new ChargeSession("SIM-2", "http://pay/SIM-2"));
+
+        PaymentResponse first = service.initiate(request, owner, "same-key");
+        PaymentResponse repeated = service.initiate(request, owner, "same-key");
+
+        assertEquals(first.id(), repeated.id());
+        assertEquals(first.checkoutUrl(), repeated.checkoutUrl());
+        verify(gateway, org.mockito.Mockito.times(1)).createCharge(any());
+    }
+
+    @Test
+    void reusingAnIdempotencyKeyForDifferentRequestIsRejected() {
+        Payment existing = new Payment();
+        existing.setStudentId("u1");
+        existing.setIdempotencyKey("same-key");
+        existing.setRequestFingerprint("different-request");
+        when(payments.findByStudentIdAndIdempotencyKey("u1", "same-key"))
+                .thenReturn(Optional.of(existing));
+
+        assertThrows(ConflictException.class, () -> service.initiate(request, owner, "same-key"));
+        verify(gateway, never()).createCharge(any());
     }
 
     @Test

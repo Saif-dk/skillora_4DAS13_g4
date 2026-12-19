@@ -10,6 +10,7 @@ import tn.esprit.skillora.payment.dto.PaymentStatusResponse;
 import tn.esprit.skillora.payment.security.AuthUser;
 import tn.esprit.skillora.payment.security.JwtAuthFilter;
 import tn.esprit.skillora.payment.security.JwtService;
+import tn.esprit.skillora.payment.security.ServiceTokenVerifier;
 import tn.esprit.skillora.payment.service.InvoiceService;
 import tn.esprit.skillora.payment.service.PaymentService;
 import tn.esprit.skillora.payment.service.RefundService;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PaymentController.class)
-@Import({SecurityConfig.class, JwtAuthFilter.class, JwtService.class})
+@Import({SecurityConfig.class, JwtAuthFilter.class, JwtService.class, ServiceTokenVerifier.class})
 @TestPropertySource(properties = "app.jwt.secret=PaymentWorkflowTestSecretKeyAtLeast32Chars!")
 class PaymentApiSecurityTest {
 

@@ -20,9 +20,11 @@ import java.util.Locale;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final ServiceTokenVerifier serviceTokenVerifier;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    public JwtAuthFilter(JwtService jwtService, ServiceTokenVerifier serviceTokenVerifier) {
         this.jwtService = jwtService;
+        this.serviceTokenVerifier = serviceTokenVerifier;
     }
 
     @Override
@@ -34,16 +36,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String authorization = request.getHeader("Authorization");
         if (authorization != null && authorization.startsWith("Bearer ")) {
             try {
-                AuthUser user = jwtService.parse(authorization.substring(7));
-                String role = user.role().toUpperCase(Locale.ROOT);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                user,
-                                null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                        );
+                String token = authorization.substring(7);
+                UsernamePasswordAuthenticationToken authentication;
+                if (request.getRequestURI().startsWith("/api/v1/internal/")) {
+                    ServiceIdentity service = serviceTokenVerifier.verify(token);
+                    authentication = new UsernamePasswordAuthenticationToken(
+                            service, null, List.of(new SimpleGrantedAuthority("ROLE_INTERNAL")));
+                } else {
+                    AuthUser user = jwtService.parse(token);
+                    String role = user.role().toUpperCase(Locale.ROOT);
+                    authentication = new UsernamePasswordAuthenticationToken(
+                            user, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                }
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (JwtException | IllegalArgumentException e) {
+            } catch (JwtException | IllegalArgumentException | IllegalStateException e) {
                 SecurityContextHolder.clearContext();
             }
         }

@@ -36,30 +36,45 @@ token for refund review actions.
 
 ## 1. Start the dependencies and service
 
-1. Start PostgreSQL and make sure database `payment_db` exists.
+1. Start PostgreSQL and make sure database `payment_db` exists. Payment creates
+   and uses its own `payment` schema by default.
 2. Start Eureka on port `8761`.
 3. Start RabbitMQ on port `5672`.
-4. Start Course service and publish the course that you intend to buy.
-5. Start the Payment service with the `dev` profile to enable the simulator.
-6. Start the Gateway on port `8089`.
+4. Start User, Course, and Classroom services. User must provide the service
+   token/JWKS contracts, and Classroom must expose the internal payment-check
+   endpoint before enrollment validation can work.
+5. Publish the course and create a matching `PENDING_PAYMENT` enrollment for
+   the student.
+6. Start the Payment service with the `dev` profile to enable the simulator.
+7. Start the Gateway on port `8089`.
 
 From `Backend/payment-service` in PowerShell:
 
 ```powershell
 $env:DB_URL = "jdbc:postgresql://localhost:5432/payment_db"
+$env:DB_SCHEMA = "payment"
 $env:DB_USERNAME = "postgres"
 $env:DB_PASSWORD = "your-postgres-password"
 $env:EUREKA_URL = "http://localhost:8761/eureka/"
 $env:PAYMENT_WEBHOOK_SECRET = "local-test-secret"
 $env:APP_JWT_SECRET = "ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!"
+$env:SERVICE_CLIENT_ID = "payment-service"
+$env:SERVICE_CLIENT_SECRET = "<secret-issued-for-payment-service>"
+$env:SERVICE_TOKEN_JWKS_URI = "<user-service-jwks-url>"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
 Set `PAYMENT_WEBHOOK_SECRET` to the same value wherever webhook signatures are
 generated. Set `APP_JWT_SECRET` to exactly the same value configured in
-user-service. Both examples are local-development values; use private strong
-secrets outside local development.
+user-service. Set the service client credentials and JWKS URL to the values
+agreed with the User service; the placeholders above are not valid credentials.
+Both local secrets shown are development values; use private strong secrets
+outside local development.
 Flyway creates/updates the payment schema on startup.
+The existing tables in the shared `public` schema are left untouched and will
+not appear in Payment's new schema. If they contain payment records you need
+to keep using, migrate those records deliberately after confirming their
+schema and ownership; do not run `flyway repair` on the shared migration table.
 
 In another terminal, confirm registration and health:
 
@@ -77,9 +92,8 @@ reference, and checkout URL.
 $body = @{
     studentId = "student-demo-001"
     studentName = "Demo Student"
-    courseId = 9001
-    courseTitle = "Demo Course"
-    enrollmentId = 7001
+    courseId = "9001"
+    enrollmentId = "7001"
     amount = 49.99
     currency = "EUR"
     paymentMethod = "CARD"
@@ -88,6 +102,7 @@ $body = @{
 $payment = Invoke-RestMethod `
     -Method Post `
     -Uri "http://localhost:8089/api/payments" `
+    -Headers @{ "Idempotency-Key" = [guid]::NewGuid().ToString() } `
     -ContentType "application/json" `
     -Body $body
 
@@ -96,15 +111,17 @@ $paymentId = $payment.id
 $reference = $payment.transactionReference
 ```
 
-Required: `studentId`, `courseId`, positive `amount` (up to two decimal places),
-and `paymentMethod` (`CARD` or `BANK_TRANSFER`). `currency` defaults to the
-configured currency (`EUR`). `studentName`, `courseTitle`, and `enrollmentId`
-are optional. The IDs are stored as references; the service does not check
-them against the Classe service. Before creating the payment, Payment makes a
-synchronous Eureka-discovered HTTP call to Course, requires the course to be
-`PUBLISHED`, and verifies that the supplied amount matches its current price.
-The course title is taken from the Course response. For a student JWT,
-`studentId` must match the JWT `sub`.
+Required: `studentId`, string `courseId`, string `enrollmentId`, positive
+`amount` (up to two decimal places), and `paymentMethod` (`CARD` or
+`BANK_TRANSFER`). A client-generated `Idempotency-Key` header is also required;
+reuse it only when retrying the same request. `currency` defaults to the
+configured currency (`EUR`), and `studentName` is optional. Payment checks the
+enrollment with Classe and retrieves the course through Eureka before creating
+the provider checkout. The enrollment must belong to the supplied student and
+course and be in `PENDING_PAYMENT`; the course must be `PUBLISHED`, and its
+price and (when returned by Course) currency must match the request. The
+authoritative course title is used instead of the optional request title. For a
+student JWT, `studentId` must match the JWT `sub`.
 
 Expected: **201 Created**, initially with `status: "PENDING"`.
 
@@ -253,27 +270,53 @@ pending or failed payment has no invoice.
 
 ## Service-to-service communication
 
-Payment validates course publication status and current price synchronously
-through the Course service's Eureka registration (`skillora-course-service`).
-After a successful provider settlement and database commit, Payment publishes
-`PaymentSucceeded` asynchronously to RabbitMQ:
+### Synchronous calls
 
-| Consumer | Exchange | Routing key | Result |
-|---|---|---|---|
-| Course | `skillora.events` | `payment.succeeded` | Records the processed event |
-| Classe | `payment.exchange` | `payment.succeeded` | Activates the linked `PENDING_PAYMENT` enrollment |
+Payment checks the enrollment through Classroom's Eureka registration
+(`skillora-classroom-service`) using
+`GET /api/v1/internal/enrollments/{enrollmentId}/payment-check?studentId=...&courseId=...`.
+It then fetches the course through Course (`skillora-course-service`) using
+`GET /api/v1/courses/{courseId}`. The Classroom endpoint is restricted to
+service tokens. Payment obtains those tokens from User's proposed
+`POST /api/v1/auth/service-token` endpoint and validates inbound ownership
+lookups against User's JWKS endpoint. All Payment API routes remain behind the
+Gateway; internal ownership lookup is
+`GET /api/v1/internal/payments/{paymentId}/ownership?userId=...`.
 
-Both consumers deduplicate events by `eventId`. Set `RABBITMQ_HOST`,
-`RABBITMQ_PORT`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD` for Payment if
-RabbitMQ is not using local defaults. Classe's Rabbit listeners start by
-default; set `RABBITMQ_LISTENER_AUTO_STARTUP=false` to disable them locally.
-Messages are emitted only after the payment/invoice database transaction
-commits. A broker publish failure is logged and requires operational retry or
-reconciliation.
+The Classroom and User contracts must be implemented by their owning services
+before the full payment-creation and cross-service authorization flows work.
+The Course response currently may omit currency; until Course adds it, Payment
+uses its configured default currency for the course price.
 
-This uses the repository's existing Feign/Eureka and RabbitMQ conventions; the
-shared JWT remains the current API authentication mechanism. Keycloak can be
-introduced later as a separate authentication migration.
+### Asynchronous events
+
+Payment writes `payment.succeeded`, `payment.failed`, and `payment.refunded`
+events to a transactional database outbox in the same transaction as the
+corresponding payment update. A scheduled relay publishes persistent JSON
+envelopes to the durable `skillora.events` topic exchange with publisher
+confirms. Failed publishes are retried with backoff; events are not sent to a
+second exchange.
+
+The event envelope includes `eventId`, event type/version, timestamp, producer,
+correlation ID, and event data. Payment also consumes
+`enrollment.activation_failed` from its durable
+`payment.enrollment.activation_failed` queue. That listener deduplicates events
+and automatically requests an idempotent provider refund when enrollment
+activation fails. Repeated deliveries are safe; exhausted listener retries are
+dead-lettered.
+
+Payment requires the same RabbitMQ broker as the consumers. Configure
+`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, and
+`RABBITMQ_PASSWORD` if it differs from local defaults. Configure the User
+service-token integration with `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET`,
+`SERVICE_TOKEN_JWKS_URI`, `SERVICE_TOKEN_ISSUER`, and
+`SERVICE_TOKEN_AUDIENCE`. Configure discovery with `EUREKA_URL`.
+
+Course and Classroom must bind their own durable consumer queues to
+`skillora.events`, use the shared envelope and deduplicate by `eventId`.
+Classroom must also publish `enrollment.activation_failed` on the same exchange.
+The shared JWT remains the current public API authentication mechanism; this
+service-token integration does not replace it or introduce Keycloak.
 
 ## 8. Request and review a refund
 

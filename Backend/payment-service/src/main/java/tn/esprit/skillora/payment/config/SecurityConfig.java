@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .permitAll()
+                        .requestMatchers("/api/v1/internal/**").hasRole("INTERNAL")
                         .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                         .requestMatchers("/api/refund-requests", "/api/refund-requests/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/payments").hasRole("ADMIN")

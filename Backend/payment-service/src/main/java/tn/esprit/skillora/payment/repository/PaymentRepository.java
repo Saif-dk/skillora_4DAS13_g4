@@ -22,7 +22,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long>, JpaSpec
 
     List<Payment> findByStatusAndCreatedAtBefore(PaymentStatus status, Instant createdAt);
 
-    boolean existsByStudentIdAndCourseIdAndStatusIn(String studentId, Long courseId, Collection<PaymentStatus> statuses);
+    boolean existsByStudentIdAndCourseIdAndStatusIn(String studentId, String courseId,
+                                                    Collection<PaymentStatus> statuses);
+
+    Optional<Payment> findByStudentIdAndIdempotencyKey(String studentId, String idempotencyKey);
 
     /** Row lock: serialises concurrent webhooks / refunds on the same payment. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

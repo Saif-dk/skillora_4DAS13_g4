@@ -15,6 +15,7 @@ import tn.esprit.skillora.payment.gateway.PaymentGateway;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import tn.esprit.skillora.payment.repository.RefundRepository;
+import tn.esprit.skillora.payment.messaging.PaymentEventData;
 import tn.esprit.skillora.payment.security.AuthUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -43,13 +46,14 @@ class RefundServiceTest {
     @Mock RefundRepository refunds;
     @Mock InvoiceRepository invoices;
     @Mock PaymentGateway gateway;
+    @Mock PaymentEventOutbox eventOutbox;
     @InjectMocks RefundService service;
 
     private Payment payment(PaymentStatus status) {
         Payment payment = new Payment();
         ReflectionTestUtils.setField(payment, "id", 1L);
         payment.setStudentId("u1");
-        payment.setCourseId(5L);
+        payment.setCourseId("5");
         payment.setAmount(new BigDecimal("100.00"));
         payment.setCurrency("EUR");
         payment.setTransactionReference("REF");
@@ -144,7 +148,11 @@ class RefundServiceTest {
         assertEquals("admin-1", response.decidedBy());
         assertEquals(PaymentStatus.PARTIALLY_REFUNDED, payment.getStatus());
         assertEquals(0, new BigDecimal("40.00").compareTo(payment.getRefundedAmount()));
-        verify(gateway).refund("REF", new BigDecimal("40.00"), "EUR");
+        verify(gateway).refund(eq("REF"), eq("refund:10"), anyString(),
+                eq(new BigDecimal("40.00")), eq("EUR"));
+        verify(eventOutbox).enqueue(
+                eq("PaymentRefunded"), eq("payment.refunded"),
+                any(PaymentEventData.PaymentRefunded.class), anyString());
     }
 
     @Test
@@ -178,7 +186,8 @@ class RefundServiceTest {
                 .thenReturn(new BigDecimal("40.00"));
         when(refunds.save(any(Refund.class))).thenAnswer(invocation -> invocation.getArgument(0));
         doThrow(new PaymentProviderException("provider unavailable"))
-                .when(gateway).refund("REF", new BigDecimal("40.00"), "EUR");
+                .when(gateway).refund(eq("REF"), eq("refund:10"), anyString(),
+                        eq(new BigDecimal("40.00")), eq("EUR"));
 
         RefundResponse response = service.approve(10L, "admin-1");
 

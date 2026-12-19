@@ -4,16 +4,14 @@ import tn.esprit.skillora.payment.domain.Payment;
 import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.dto.ProviderOutcome;
 import tn.esprit.skillora.payment.exception.BadRequestException;
-import tn.esprit.skillora.payment.messaging.PaymentSucceededDomainEvent;
+import tn.esprit.skillora.payment.messaging.PaymentEventData;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.UUID;
 
 /**
  * Applies the final outcome of a payment (success / failure) atomically:
@@ -27,13 +25,13 @@ public class PaymentSettlementService {
 
     private final PaymentRepository payments;
     private final InvoiceService invoiceService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final PaymentEventOutbox eventOutbox;
 
     public PaymentSettlementService(PaymentRepository payments, InvoiceService invoiceService,
-                                    ApplicationEventPublisher eventPublisher) {
+                                    PaymentEventOutbox eventOutbox) {
         this.payments = payments;
         this.invoiceService = invoiceService;
-        this.eventPublisher = eventPublisher;
+        this.eventOutbox = eventOutbox;
     }
 
     /** Handles the provider confirmation (webhook). Idempotent: replays are ignored. */
@@ -61,34 +59,46 @@ public class PaymentSettlementService {
             payment.setPaymentDate(Instant.now());
             payments.save(payment);
             invoiceService.issueFor(payment);
-            eventPublisher.publishEvent(new PaymentSucceededDomainEvent(
-                    UUID.randomUUID().toString(),
-                    payment.getId(),
-                    payment.getEnrollmentId(),
-                    payment.getStudentId(),
-                    payment.getCourseId(),
-                    payment.getAmount(),
-                    payment.getCurrency(),
-                    payment.getPaymentDate()));
+            eventOutbox.enqueue("PaymentSucceeded", "payment.succeeded",
+                    new PaymentEventData.PaymentSucceeded(
+                            String.valueOf(payment.getId()),
+                            payment.getStudentId(),
+                            payment.getCourseId(),
+                            payment.getEnrollmentId(),
+                            payment.getAmount(),
+                            payment.getCurrency()));
         } else {
-            fail(payment, reason == null || reason.isBlank() ? "Payment declined by the provider" : reason);
+            fail(payment, reason == null || reason.isBlank() ? "Payment declined by the provider" : reason,
+                    "PROVIDER_DECLINED");
         }
     }
 
     /** Marks a PENDING payment as FAILED (provider error at initiation, or expiry). No-op otherwise. */
     @Transactional
     public void markFailed(Long paymentId, String reason) {
+        markFailed(paymentId, reason, "PAYMENT_FAILED");
+    }
+
+    @Transactional
+    public void markFailed(Long paymentId, String reason, String reasonCode) {
         payments.findByIdForUpdate(paymentId).ifPresent(payment -> {
             if (payment.getStatus() == PaymentStatus.PENDING) {
-                fail(payment, reason);
+                fail(payment, reason, reasonCode);
             }
         });
     }
 
-    private void fail(Payment payment, String reason) {
+    private void fail(Payment payment, String reason, String reasonCode) {
         String trimmed = reason.length() > MAX_REASON_LENGTH ? reason.substring(0, MAX_REASON_LENGTH) : reason;
         payment.setStatus(PaymentStatus.FAILED);
         payment.setFailureReason(trimmed);
         payments.save(payment);
+        eventOutbox.enqueue("PaymentFailed", "payment.failed",
+                new PaymentEventData.PaymentFailed(
+                        String.valueOf(payment.getId()),
+                        payment.getStudentId(),
+                        payment.getCourseId(),
+                        payment.getEnrollmentId(),
+                        reasonCode));
     }
 }

@@ -5,6 +5,7 @@ import io.jsonwebtoken.security.Keys;
 import tn.esprit.skillora.payment.config.SecurityConfig;
 import tn.esprit.skillora.payment.security.JwtAuthFilter;
 import tn.esprit.skillora.payment.security.JwtService;
+import tn.esprit.skillora.payment.security.ServiceTokenVerifier;
 import tn.esprit.skillora.payment.service.RefundService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(RefundRequestController.class)
-@Import({SecurityConfig.class, JwtAuthFilter.class, JwtService.class})
+@Import({SecurityConfig.class, JwtAuthFilter.class, JwtService.class, ServiceTokenVerifier.class})
 @TestPropertySource(properties = "app.jwt.secret=PaymentWorkflowTestSecretKeyAtLeast32Chars!")
 class RefundRequestSecurityTest {
 

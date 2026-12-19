@@ -12,6 +12,7 @@ import tn.esprit.skillora.payment.service.InvoiceService;
 import tn.esprit.skillora.payment.service.PaymentService;
 import tn.esprit.skillora.payment.service.RefundService;
 import tn.esprit.skillora.payment.security.AuthUser;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,8 +49,12 @@ public class PaymentController {
     @PostMapping
     public ResponseEntity<PaymentResponse> initiate(
             @Valid @RequestBody InitiatePaymentRequest request,
+            @Parameter(name = "Idempotency-Key", required = true,
+                    description = "Client-generated key reused only for retries of this exact request")
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             @AuthenticationPrincipal AuthUser requester) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.initiate(request, requester));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(paymentService.initiate(request, requester, idempotencyKey));
     }
 
     /** List / history of payments, filters: ?status=SUCCESS&studentId=... (200). */

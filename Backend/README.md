@@ -28,6 +28,14 @@ gateway. Services must be registered with Eureka before their gateway routes
 can resolve. Service health endpoints are direct service URLs; they do not
 replace health monitoring of the gateway itself.
 
+For service responsibilities, current synchronous/asynchronous integrations,
+and the remaining team work from the architecture presentation, see
+[`SERVICE_COMMUNICATIONS_GUIDE.md`](./SERVICE_COMMUNICATIONS_GUIDE.md).
+For Payment's request examples, exact inter-service contracts, event envelope,
+configuration, and outstanding dependencies, see
+[`PAYMENT_COMMUNICATIONS_README.md`](./PAYMENT_COMMUNICATIONS_README.md) and
+[`payment-service/README.md`](./payment-service/README.md).
+
 ## Local dependencies
 
 Start the databases and RabbitMQ required by the services you intend to run.

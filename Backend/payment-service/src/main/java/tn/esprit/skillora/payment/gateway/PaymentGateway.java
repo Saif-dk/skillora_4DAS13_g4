@@ -11,5 +11,6 @@ public interface PaymentGateway {
 
     ChargeSession createCharge(ChargeRequest request);
 
-    void refund(String transactionReference, BigDecimal amount, String currency);
+    void refund(String transactionReference, String idempotencyKey, String correlationId,
+                BigDecimal amount, String currency);
 }

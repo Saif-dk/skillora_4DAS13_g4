@@ -12,10 +12,12 @@ import tn.esprit.skillora.payment.dto.RefundResponse;
 import tn.esprit.skillora.payment.exception.ConflictException;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
 import tn.esprit.skillora.payment.gateway.PaymentGateway;
+import tn.esprit.skillora.payment.messaging.PaymentEventData;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import tn.esprit.skillora.payment.repository.RefundRepository;
 import tn.esprit.skillora.payment.security.AuthUser;
+import tn.esprit.skillora.payment.security.CorrelationIdContext;
 import tn.esprit.skillora.payment.security.PaymentAccessPolicy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,13 +36,15 @@ public class RefundService {
     private final RefundRepository refunds;
     private final InvoiceRepository invoices;
     private final PaymentGateway gateway;
+    private final PaymentEventOutbox eventOutbox;
 
     public RefundService(PaymentRepository payments, RefundRepository refunds, InvoiceRepository invoices,
-                         PaymentGateway gateway) {
+                         PaymentGateway gateway, PaymentEventOutbox eventOutbox) {
         this.payments = payments;
         this.refunds = refunds;
         this.invoices = invoices;
         this.gateway = gateway;
+        this.eventOutbox = eventOutbox;
     }
 
     @Transactional
@@ -117,8 +121,11 @@ public class RefundService {
 
         refund.setDecidedBy(adminId);
         refund.setDecidedAt(Instant.now());
+        String correlationId = CorrelationIdContext.currentOrNew();
         try {
-            gateway.refund(payment.getTransactionReference(), refund.getAmount(), payment.getCurrency());
+            gateway.refund(payment.getTransactionReference(), "refund:" + refundId,
+                    correlationId,
+                    refund.getAmount(), payment.getCurrency());
         } catch (tn.esprit.skillora.payment.exception.PaymentProviderException e) {
             refund.setStatus(RefundStatus.FAILED);
             refund.setDecisionReason("Payment provider failed to process the refund");
@@ -139,6 +146,17 @@ public class RefundService {
             invoices.findByPaymentId(payment.getId())
                     .ifPresent((Invoice invoice) -> invoice.setStatus(InvoiceStatus.REFUNDED));
         }
+
+        eventOutbox.enqueue("PaymentRefunded", "payment.refunded",
+                new PaymentEventData.PaymentRefunded(
+                        String.valueOf(payment.getId()),
+                        String.valueOf(refund.getId()),
+                        payment.getStudentId(),
+                        payment.getEnrollmentId(),
+                        fullyRefunded ? "FULL" : "PARTIAL",
+                        refund.getAmount(),
+                        payment.getCurrency()),
+                correlationId);
 
         return RefundResponse.of(refund);
     }
