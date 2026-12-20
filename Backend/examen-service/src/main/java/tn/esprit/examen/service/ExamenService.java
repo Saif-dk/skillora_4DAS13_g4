@@ -3,14 +3,17 @@ package tn.esprit.examen.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tn.esprit.examen.dto.ExamenRequest;
+import tn.esprit.examen.event.ExamenEventPublisher;
 import tn.esprit.examen.exception.BusinessException;
 import tn.esprit.examen.exception.ResourceNotFoundException;
 import tn.esprit.examen.model.Examen;
+import tn.esprit.examen.model.Question;
 import tn.esprit.examen.model.StatutExamen;
 import tn.esprit.examen.repository.ExamenRepository;
 import tn.esprit.examen.repository.QuestionRepository;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -18,9 +21,14 @@ public class ExamenService {
 
     private final ExamenRepository examenRepository;
     private final QuestionRepository questionRepository;
+    private final CourseCommunicationService courseCommunicationService; // synchrone (Feign)
+    private final ExamenEventPublisher examenEventPublisher;             // asynchrone (RabbitMQ)
 
     // creerExamen()
     public Examen creerExamen(ExamenRequest r) {
+        // COMMUNICATION SYNCHRONE : le cours doit exister (404) et ne pas être archivé (409)
+        courseCommunicationService.verifierCours(r.getCourseId());
+
         Examen e = Examen.builder()
                 .titre(r.getTitre())
                 .description(r.getDescription())
@@ -31,7 +39,6 @@ public class ExamenService {
                 .noteTotale(0)
                 .statut(StatutExamen.BROUILLON)
                 .build();
-        // TODO (communication synchrone) : vérifier que courseId existe via le microservice Cours
         return examenRepository.save(e);
     }
 
@@ -50,6 +57,10 @@ public class ExamenService {
         if (e.getStatut() == StatutExamen.PUBLIE) {
             throw new BusinessException("Un examen publié ne peut plus être modifié");
         }
+        // si l'examen est rattaché à un autre cours, on revérifie ce cours
+        if (!Objects.equals(e.getCourseId(), r.getCourseId())) {
+            courseCommunicationService.verifierCours(r.getCourseId());
+        }
         e.setTitre(r.getTitre());
         e.setDescription(r.getDescription());
         e.setDateExamen(r.getDateExamen());
@@ -65,12 +76,15 @@ public class ExamenService {
         if (e.getStatut() == StatutExamen.PUBLIE) {
             throw new BusinessException("Examen déjà publié");
         }
-        if (questionRepository.findByExamenId(id).isEmpty()) {
+        List<Question> questions = questionRepository.findByExamenId(id);
+        if (questions.isEmpty()) {
             throw new BusinessException("Impossible de publier un examen sans question (1..*)");
         }
         e.setStatut(StatutExamen.PUBLIE);
         Examen saved = examenRepository.save(e);
-        // TODO (communication asynchrone) : publier l'événement ExamenPublie (RabbitMQ/Kafka)
+
+        // COMMUNICATION ASYNCHRONE : événement ExamenPublie -> RabbitMQ (exchange skillora.events)
+        examenEventPublisher.publierExamenPublie(saved, questions.size());
         return saved;
     }
 
