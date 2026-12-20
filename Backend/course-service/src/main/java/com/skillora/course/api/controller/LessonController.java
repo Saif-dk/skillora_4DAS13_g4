@@ -8,6 +8,7 @@ import com.skillora.course.service.LessonService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,13 +83,11 @@ public class LessonController {
         return ResponseEntity.noContent().build();
     }
 
-    private static final AuthenticatedUser TEST_USER = new AuthenticatedUser(1L, "test@skillora.local", "ADMIN");
-
     private AuthenticatedUser currentUser(Authentication authentication) {
         if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
             return user;
         }
-        return TEST_USER;
+        throw new AccessDeniedException("Authentification requise");
     }
 }
 

@@ -16,8 +16,10 @@ com\skillora\course\domain\enumeration\ResourceType.class
 com\skillora\course\event\CourseCreatedEvent.class
 com\skillora\course\api\dto\LessonResponse.class
 com\skillora\course\api\dto\ResourceCreateRequest.class
+com\skillora\course\security\JwksKeyProvider$JwksUnavailableException.class
 com\skillora\course\service\FileStorageService.class
 com\skillora\course\service\CourseFilter.class
+com\skillora\course\security\JwksKeyProvider.class
 com\skillora\course\config\RabbitMQConfig.class
 com\skillora\course\domain\entity\Course.class
 com\skillora\course\CourseServiceApplication.class
@@ -43,6 +45,7 @@ com\skillora\course\security\JwtService.class
 com\skillora\course\service\FileStorageService$StoredFile.class
 com\skillora\course\domain\enumeration\CourseStatus.class
 com\skillora\course\service\impl\LessonServiceImpl.class
+com\skillora\course\security\JwtService$1.class
 com\skillora\course\service\CourseService.class
 com\skillora\course\api\dto\CourseSummaryResponse.class
 com\skillora\course\api\dto\ResourceResponse.class

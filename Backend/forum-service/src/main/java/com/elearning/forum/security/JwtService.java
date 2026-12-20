@@ -1,80 +1,98 @@
 package com.elearning.forum.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.LocatorAdapter;
+import io.jsonwebtoken.security.SignatureException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
+import java.security.Key;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Locale;
+import java.util.Set;
 
 /**
- * JWT verification service only.
- * Does NOT create tokens — tokens are issued by user-service.
+ * RS256 JWT verification service using User Service JWKS endpoint.
+ * Does NOT hold any private key or shared secret and does NOT create tokens.
  */
 @Slf4j
 @Service
 public class JwtService {
 
-    private final SecretKey signingKey;
+    private final JwksKeyProvider keyProvider;
+    private final String issuer;
+    private final String audience;
 
-    public JwtService(@Value("${app.jwt.secret}") String secret) {
-        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    public JwtService(
+            @Value("${app.jwt.jwks-uri:http://localhost:8086/.well-known/jwks.json}") String jwksUri,
+            @Value("${app.jwt.issuer:skillora-user-service}") String issuer,
+            @Value("${app.jwt.audience:skillora-api}") String audience) {
+        this.keyProvider = new JwksKeyProvider(jwksUri);
+        this.issuer = issuer;
+        this.audience = audience;
     }
 
-    /**
-     * Validates the token and returns all claims.
-     *
-     * @param token raw JWT (without "Bearer " prefix)
-     * @return Claims if valid, throws JwtException if invalid/expired
-     */
     public Claims validateAndExtractClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        Claims claims = parseClaims(token);
+
+        Set<String> audiences = claims.getAudience();
+        if (audiences == null || !audiences.contains(audience)) {
+            throw new JwtException("Invalid token audience");
+        }
+        if ("service".equals(claims.get("typ", String.class))) {
+            throw new JwtException("Service tokens cannot be used on user endpoints");
+        }
+        if (claims.getSubject() == null || claims.getSubject().isBlank()) {
+            throw new JwtException("Missing subject claim");
+        }
+        String role = claims.get("role", String.class);
+        if (role == null || role.isBlank()) {
+            throw new JwtException("Missing role claim");
+        }
+        return claims;
     }
 
-    /**
-     * Extracts userId from subject claim.
-     */
-    public String extractUserId(Claims claims) {
-        return claims.getSubject();
+    public AuthUser toAuthUser(Claims claims) {
+        String role = claims.get("role", String.class).trim().toUpperCase(Locale.ROOT);
+        if (role.startsWith("ROLE_")) {
+            role = role.substring("ROLE_".length());
+        }
+        return new AuthUser(claims.getSubject(), claims.get("email", String.class), role);
     }
 
-    /**
-     * Extracts role claim (STUDENT | TEACHER | ADMIN).
-     */
-    public String extractRole(Claims claims) {
-        return claims.get("role", String.class);
-    }
-
-    /**
-     * Extracts email claim.
-     */
-    public String extractEmail(Claims claims) {
-        return claims.get("email", String.class);
-    }
-
-    /**
-     * Convenience method: validates token and returns AuthUser.
-     * Returns null if the token is invalid.
-     */
     public AuthUser extractAuthUser(String token) {
+        return toAuthUser(validateAndExtractClaims(token));
+    }
+
+    private Claims parseClaims(String token) {
+        JwtParser parser = Jwts.parser()
+                .keyLocator(new LocatorAdapter<>() {
+                    @Override
+                    protected Key locate(JwsHeader header) {
+                        if (!"RS256".equals(header.getAlgorithm())) {
+                            throw new JwtException("Unsupported JWT algorithm: " + header.getAlgorithm());
+                        }
+                        RSAPublicKey key = keyProvider.getKey(header.getKeyId());
+                        if (key == null) {
+                            throw new JwtException("Unknown JWT key id: " + header.getKeyId());
+                        }
+                        return key;
+                    }
+                })
+                .requireIssuer(issuer)
+                .build();
         try {
-            Claims claims = validateAndExtractClaims(token);
-            return new AuthUser(
-                    extractUserId(claims),
-                    extractEmail(claims),
-                    extractRole(claims)
-            );
-        } catch (JwtException | IllegalArgumentException e) {
-            log.debug("Invalid JWT token: {}", e.getMessage());
-            return null;
+            return parser.parseSignedClaims(token).getPayload();
+        } catch (SignatureException ex) {
+            if (keyProvider.refreshOnSignatureFailure()) {
+                return parser.parseSignedClaims(token).getPayload();
+            }
+            throw ex;
         }
     }
 }

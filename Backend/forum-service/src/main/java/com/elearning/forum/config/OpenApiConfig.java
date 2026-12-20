@@ -2,9 +2,11 @@ package com.elearning.forum.config;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,17 +15,30 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
+    public static final String BEARER_SCHEME = "bearerAuth";
+
+    private final String serverPort;
+
+    public OpenApiConfig(@Value("${server.port:8088}") String serverPort) {
+        this.serverPort = serverPort;
+    }
+
     @Bean
     public OpenAPI forumOpenAPI() {
         return new OpenAPI()
-                .servers(List.of(new Server().url("http://localhost:8089").description("API Gateway")))
+                .info(new Info().title("Forum Service API").version("1.0"))
+                .servers(List.of(
+                        new Server().url("http://localhost:8089").description("API Gateway"),
+                        new Server().url("http://localhost:" + serverPort).description("Forum Service (Direct dev)")
+                ))
                 .components(new Components().addSecuritySchemes(
-                        "bearerAuth",
+                        BEARER_SCHEME,
                         new SecurityScheme()
+                                .name("Authorization")
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
                                 .bearerFormat("JWT")
                 ))
-                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME));
     }
 }
