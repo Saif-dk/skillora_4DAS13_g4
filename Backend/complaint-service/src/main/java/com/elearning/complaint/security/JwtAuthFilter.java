@@ -1,5 +1,6 @@
 package com.elearning.complaint.security;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,7 +31,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (!StringUtils.hasText(path)) {
             path = request.getRequestURI();
         }
-        return path.equals("/actuator") || path.startsWith("/actuator/");
+        return path.equals("/actuator")
+                || path.startsWith("/actuator/")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs");
     }
 
     @Override
@@ -43,7 +47,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            // No token: let the request pass; SecurityConfig will return 401 if authentication required
             filterChain.doFilter(request, response);
             return;
         }
@@ -61,8 +64,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-        } catch (Exception ex) {
-            // Invalid or expired token: clear context and let the request pass unauthenticated
+        } catch (JwksKeyProvider.JwksUnavailableException ex) {
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"JWKS endpoint unreachable\"}");
+            return;
+        } catch (JwtException | IllegalArgumentException ex) {
             SecurityContextHolder.clearContext();
         }
 

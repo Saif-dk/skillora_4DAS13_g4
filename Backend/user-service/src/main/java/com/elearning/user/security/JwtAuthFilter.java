@@ -6,11 +6,15 @@ import com.elearning.user.model.UserStatus;
 import com.elearning.user.repository.RoleRepository;
 import com.elearning.user.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mongodb.MongoSocketException;
+import com.mongodb.MongoTimeoutException;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,7 +55,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (!StringUtils.hasText(path)) {
             path = request.getRequestURI();
         }
-        return path.equals("/actuator") || path.startsWith("/actuator/");
+        return path.equals("/actuator")
+                || path.startsWith("/actuator/")
+                || path.startsWith("/api/v1/auth/")
+                || path.equals("/.well-known/jwks.json")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs");
     }
 
     @Override
@@ -62,24 +71,44 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
+            Claims claims;
             try {
-                Claims claims = jwtService.parse(token);
-                String userId = claims.getSubject();
-                Optional<User> userOpt = userRepository.findById(userId);
+                claims = jwtService.parseUserToken(token);
+            } catch (JwtException | IllegalArgumentException ex) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
+            try {
+                String userId = claims.getSubject();
+                if (!StringUtils.hasText(userId)) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
+                Optional<User> userOpt = userRepository.findById(userId);
                 if (userOpt.isEmpty()) {
                     SecurityContextHolder.clearContext();
                 } else {
                     User user = userOpt.get();
                     if (user.getStatus() == UserStatus.INACTIVE) {
-                        writeForbiddenResponse(response, request.getRequestURI());
+                        writeErrorResponse(response, HttpStatus.FORBIDDEN,
+                                "Compte désactivé, contactez l'administrateur", request.getRequestURI());
                         return;
                     }
 
-                    String roleName = roleRepository.findById(user.getRoleId())
-                            .map(Role::getName)
-                            .orElse(claims.get("role", String.class));
+                    Optional<Role> roleOpt = user.getRoleId() != null
+                            ? roleRepository.findById(user.getRoleId())
+                            : Optional.empty();
+                    if (roleOpt.isEmpty()) {
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
 
+                    String roleName = roleOpt.get().getName();
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userId,
@@ -88,23 +117,32 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             );
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
-            } catch (Exception e) {
+            } catch (DataAccessResourceFailureException
+                     | MongoTimeoutException
+                     | MongoSocketException ex) {
                 SecurityContextHolder.clearContext();
+                writeErrorResponse(response, HttpStatus.SERVICE_UNAVAILABLE,
+                        "Service temporairement indisponible : base de données injoignable",
+                        request.getRequestURI());
+                return;
             }
         }
 
         filterChain.doFilter(request, response);
     }
 
-    private void writeForbiddenResponse(HttpServletResponse response, String path) throws IOException {
+    private void writeErrorResponse(HttpServletResponse response,
+                                    HttpStatus status,
+                                    String message,
+                                    String path) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.FORBIDDEN.value());
-        body.put("error", HttpStatus.FORBIDDEN.getReasonPhrase());
-        body.put("message", "Compte désactivé, contactez l'administrateur");
+        body.put("status", status.value());
+        body.put("error", status.getReasonPhrase());
+        body.put("message", message);
         body.put("path", path);
 
-        response.setStatus(HttpStatus.FORBIDDEN.value());
+        response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(), body);

@@ -3,6 +3,8 @@ package com.elearning.user.controller;
 import com.elearning.user.dto.AuthResponse;
 import com.elearning.user.dto.LoginRequest;
 import com.elearning.user.dto.RegisterRequest;
+import com.elearning.user.dto.ServiceTokenRequest;
+import com.elearning.user.dto.ServiceTokenResponse;
 import com.elearning.user.dto.UserResponse;
 import com.elearning.user.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -108,5 +110,21 @@ public class AuthController {
             )
             @Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/service-token")
+    @SecurityRequirements
+    @Operation(
+            summary = "Obtenir un Service Token RS256 interne",
+            description = "Émet un JWT interne de courte durée (scope=internal, typ=service) destiné aux communications service-à-service."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Service Token émis"),
+            @ApiResponse(responseCode = "400", description = "Requête invalide"),
+            @ApiResponse(responseCode = "401", description = "Identifiants client invalides")
+    })
+    public ResponseEntity<ServiceTokenResponse> issueServiceToken(
+            @Valid @RequestBody ServiceTokenRequest request) {
+        return ResponseEntity.ok(authService.issueServiceToken(request));
     }
 }

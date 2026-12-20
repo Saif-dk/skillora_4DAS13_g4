@@ -1,13 +1,17 @@
 package com.elearning.user.service;
 
+import com.elearning.user.config.ServiceClientProperties;
 import com.elearning.user.dto.AdminUpdateUserRequest;
 import com.elearning.user.dto.AuthResponse;
 import com.elearning.user.dto.ChangePasswordRequest;
 import com.elearning.user.dto.LoginRequest;
 import com.elearning.user.dto.MessageResponse;
 import com.elearning.user.dto.RegisterRequest;
+import com.elearning.user.dto.ServiceTokenRequest;
+import com.elearning.user.dto.ServiceTokenResponse;
 import com.elearning.user.dto.UpdateProfileRequest;
 import com.elearning.user.dto.UserResponse;
+import com.elearning.user.event.UserEventPublisher;
 import com.elearning.user.exception.BadRequestException;
 import com.elearning.user.exception.ConflictException;
 import com.elearning.user.exception.EmailAlreadyUsedException;
@@ -23,6 +27,8 @@ import com.elearning.user.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -38,15 +44,21 @@ public class AuthService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final UserEventPublisher userEventPublisher;
+    private final ServiceClientProperties serviceClientProperties;
 
     public AuthService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       UserEventPublisher userEventPublisher,
+                       ServiceClientProperties serviceClientProperties) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.userEventPublisher = userEventPublisher;
+        this.serviceClientProperties = serviceClientProperties;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -72,7 +84,13 @@ public class AuthService {
                 .updatedAt(now)
                 .build();
 
-        return toUserResponse(userRepository.save(user), role.getName());
+        User saved = userRepository.save(user);
+        try {
+            userEventPublisher.publishUserRegistered(saved, role.getName());
+        } catch (Exception ignored) {
+            // Registration must succeed even if event publication throws unexpectedly
+        }
+        return toUserResponse(saved, role.getName());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -96,6 +114,29 @@ public class AuthService {
                 .token(token)
                 .tokenType("Bearer")
                 .user(toUserResponse(user, roleName))
+                .build();
+    }
+
+    public ServiceTokenResponse issueServiceToken(ServiceTokenRequest request) {
+        ServiceClientProperties.ClientConfig client = serviceClientProperties.getClients().stream()
+                .filter(c -> c.getClientId() != null && c.getClientId().equals(request.getClientId()))
+                .filter(c -> c.getClientSecret() != null && !c.getClientSecret().isBlank())
+                .filter(c -> MessageDigest.isEqual(
+                        c.getClientSecret().getBytes(StandardCharsets.UTF_8),
+                        request.getClientSecret().getBytes(StandardCharsets.UTF_8)))
+                .findFirst()
+                .orElseThrow(InvalidCredentialsException::new);
+
+        long ttl = serviceClientProperties.getExpirationSeconds();
+        List<String> audiences = (client.getAudiences() == null || client.getAudiences().isEmpty())
+                ? List.of("skillora-payment-service", "skillora-classroom-service", "skillora-course-service")
+                : client.getAudiences();
+        String token = jwtService.generateServiceToken(client.getClientId(), audiences, client.getScope(), ttl);
+
+        return ServiceTokenResponse.builder()
+                .accessToken(token)
+                .expiresIn(ttl)
+                .tokenType("Bearer")
                 .build();
     }
 
@@ -137,6 +178,11 @@ public class AuthService {
         }
 
         userRepository.delete(user);
+        try {
+            userEventPublisher.publishUserDeleted(user, roleName);
+        } catch (Exception ignored) {
+            // Account deletion must succeed even if event enqueue throws unexpectedly
+        }
     }
 
     public List<UserResponse> getAllUsers(String roleFilter, String statusFilter, String query) {
@@ -183,7 +229,14 @@ public class AuthService {
 
         user.setStatus(UserStatus.ACTIVE);
         user.setUpdatedAt(Instant.now());
-        return toUserResponse(userRepository.save(user), resolveUserRoleName(user));
+        User saved = userRepository.save(user);
+        String roleName = resolveUserRoleName(saved);
+        try {
+            userEventPublisher.publishUserActivated(saved, roleName);
+        } catch (Exception ignored) {
+            // Activation must succeed even if event enqueue throws unexpectedly
+        }
+        return toUserResponse(saved, roleName);
     }
 
     public UserResponse deactivateUser(String id, String currentAdminId) {
@@ -193,7 +246,8 @@ public class AuthService {
             throw new BadRequestException("Un administrateur ne peut pas se désactiver lui-même");
         }
 
-        if ("ADMIN".equals(resolveUserRoleName(user))) {
+        String roleName = resolveUserRoleName(user);
+        if ("ADMIN".equals(roleName)) {
             throw new BadRequestException("Impossible de désactiver un compte ADMIN");
         }
 
@@ -203,7 +257,13 @@ public class AuthService {
 
         user.setStatus(UserStatus.INACTIVE);
         user.setUpdatedAt(Instant.now());
-        return toUserResponse(userRepository.save(user), resolveUserRoleName(user));
+        User saved = userRepository.save(user);
+        try {
+            userEventPublisher.publishUserDeactivated(saved, roleName);
+        } catch (Exception ignored) {
+            // Deactivation must succeed even if event enqueue throws unexpectedly
+        }
+        return toUserResponse(saved, roleName);
     }
 
     public void adminDeleteUser(String id, String currentAdminId) {
@@ -213,11 +273,17 @@ public class AuthService {
             throw new BadRequestException("Un administrateur ne peut pas supprimer son propre compte");
         }
 
-        if ("ADMIN".equals(resolveUserRoleName(user))) {
+        String roleName = resolveUserRoleName(user);
+        if ("ADMIN".equals(roleName)) {
             throw new BadRequestException("Impossible de supprimer un compte ADMIN");
         }
 
         userRepository.delete(user);
+        try {
+            userEventPublisher.publishUserDeleted(user, roleName);
+        } catch (Exception ignored) {
+            // Deletion must succeed even if event enqueue throws unexpectedly
+        }
     }
 
     private User findUserOrThrow(String userId) {
