@@ -3,6 +3,7 @@ package com.elearning.forum.service;
 import com.elearning.forum.dto.CommentResponse;
 import com.elearning.forum.dto.CreateCommentRequest;
 import com.elearning.forum.dto.PageResponse;
+import com.elearning.forum.event.ForumEventPublisher;
 import com.elearning.forum.exception.ConflictException;
 import com.elearning.forum.exception.ForbiddenOperationException;
 import com.elearning.forum.exception.ResourceNotFoundException;
@@ -24,6 +25,7 @@ public class CommentService {
 
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
+    private final ForumEventPublisher forumEventPublisher;
 
     // ── Create Comment ───────────────────────────────────────────────────────
 
@@ -47,6 +49,8 @@ public class CommentService {
         // Increment post comment count
         post.setCommentCount(post.getCommentCount() + 1);
         postRepository.save(post);
+
+        forumEventPublisher.publishCommentCreated(saved, post);
 
         return toResponse(saved);
     }
