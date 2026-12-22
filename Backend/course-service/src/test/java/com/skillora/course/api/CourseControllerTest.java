@@ -60,7 +60,7 @@ class CourseControllerTest {
     @Test
     void createCourseReturns201AndUsesJwtUserIdAsTeacherId() throws Exception {
         CourseCreateRequest request = new CourseCreateRequest(
-                "Java", "Description", "IT", "DEBUTANT", CourseStatus.DRAFT, BigDecimal.TEN);
+                "Java", "Description", "IT", "DEBUTANT", CourseStatus.DRAFT, BigDecimal.TEN, "EUR");
         when(courseService.createCourse(any(CourseCreateRequest.class), eq(42L))).thenReturn(course(1L));
 
         mockMvc.perform(post("/api/v1/courses")
@@ -106,7 +106,7 @@ class CourseControllerTest {
     @Test
     void updateCourseReturns200() throws Exception {
         CourseUpdateRequest request = new CourseUpdateRequest(
-                "Java avance", "Description", "IT", "AVANCE", CourseStatus.DRAFT, BigDecimal.TEN);
+                "Java avance", "Description", "IT", "AVANCE", CourseStatus.DRAFT, BigDecimal.TEN, "EUR");
         when(courseService.updateCourse(eq(1L), eq(request), eq(42L), eq("TEACHER"))).thenReturn(course(1L));
 
         mockMvc.perform(put("/api/v1/courses/1")
@@ -170,7 +170,7 @@ class CourseControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer("STUDENT"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CourseCreateRequest(
-                                "Java", null, null, null, CourseStatus.DRAFT, BigDecimal.ZERO))))
+                                "Java", null, null, null, CourseStatus.DRAFT, BigDecimal.ZERO, "EUR"))))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(courseService);
@@ -182,6 +182,6 @@ class CourseControllerTest {
 
     private CourseResponse course(Long id) {
         return new CourseResponse(id, "Java", "Description", "IT", "DEBUTANT",
-                CourseStatus.DRAFT, BigDecimal.TEN, 42L, null, null, List.of(), List.of());
+                CourseStatus.DRAFT, BigDecimal.TEN, "EUR", 42L, null, null, List.of(), List.of());
     }
 }

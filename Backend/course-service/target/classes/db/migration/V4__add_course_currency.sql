@@ -1,0 +1,1 @@
+ALTER TABLE courses ADD COLUMN currency VARCHAR(10) DEFAULT 'EUR';

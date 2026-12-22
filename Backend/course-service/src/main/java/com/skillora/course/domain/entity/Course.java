@@ -50,6 +50,9 @@ public class Course {
     @Column(name = "price", precision = 10, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "currency", length = 10)
+    private String currency = "EUR";
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -137,6 +140,14 @@ public class Course {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
     }
 
     public LocalDateTime getCreatedAt() {

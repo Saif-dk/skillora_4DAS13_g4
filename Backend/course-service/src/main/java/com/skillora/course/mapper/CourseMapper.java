@@ -23,6 +23,7 @@ public final class CourseMapper {
         course.setStatus(request.status() == null ? CourseStatus.DRAFT : request.status());
         course.setTeacherId(teacherId);
         course.setPrice(request.price());
+        course.setCurrency(normalizeCurrency(request.currency()));
         return course;
     }
 
@@ -45,6 +46,9 @@ public final class CourseMapper {
         if (request.price() != null) {
             course.setPrice(request.price());
         }
+        if (request.currency() != null) {
+            course.setCurrency(normalizeCurrency(request.currency()));
+        }
     }
 
     public static CourseResponse toResponse(Course course) {
@@ -59,12 +63,20 @@ public final class CourseMapper {
                 course.getLevel(),
                 course.getStatus(),
                 course.getPrice(),
+                course.getCurrency(),
                 course.getTeacherId(),
                 course.getCreatedAt(),
                 course.getUpdatedAt(),
                 LessonMapper.toResponses(course.getLessons()),
                 ResourceMapper.toResponses(course.getResources())
         );
+    }
+
+    private static String normalizeCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return "EUR";
+        }
+        return currency.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public static CourseSummaryResponse toSummary(Course course) {

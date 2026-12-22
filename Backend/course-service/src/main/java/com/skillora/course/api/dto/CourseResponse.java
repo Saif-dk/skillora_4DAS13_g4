@@ -14,6 +14,7 @@ public record CourseResponse(
         String level,
         CourseStatus status,
         BigDecimal price,
+        String currency,
         Long teacherId,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,

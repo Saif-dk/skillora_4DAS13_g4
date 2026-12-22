@@ -24,7 +24,7 @@ class CourseMapperTest {
     @Test
     void shouldMapCreateRequestToEntityWithDefaultStatus() {
         CourseCreateRequest request = new CourseCreateRequest(
-                "Java", "Description", "Developpement", "DEBUTANT", null, new BigDecimal("49.90"));
+                "Java", "Description", "Developpement", "DEBUTANT", null, new BigDecimal("49.90"), "EUR");
 
         Course course = CourseMapper.toEntity(request, 42L);
 
@@ -47,6 +47,7 @@ class CourseMapperTest {
         course.setStatus(CourseStatus.PUBLISHED);
         course.setTeacherId(42L);
         course.setPrice(new BigDecimal("49.90"));
+        course.setCurrency("EUR");
         course.setCreatedAt(createdAt);
 
         Lesson lesson = new Lesson();
@@ -88,11 +89,11 @@ class CourseMapperTest {
     @Test
     void shouldUpdateEntityWithoutChangingTeacherId() {
         Course course = CourseMapper.toEntity(
-                new CourseCreateRequest("Java", "Description", "Dev", "DEBUTANT", null, new BigDecimal("49.90")),
+                new CourseCreateRequest("Java", "Description", "Dev", "DEBUTANT", null, new BigDecimal("49.90"), "EUR"),
                 42L);
 
         CourseMapper.updateEntity(course, new CourseUpdateRequest(
-                "Java Pro", null, null, "AVANCE", CourseStatus.PUBLISHED, new BigDecimal("59.90")));
+                "Java Pro", null, null, "AVANCE", CourseStatus.PUBLISHED, new BigDecimal("59.90"), "EUR"));
 
         assertThat(course.getTitle()).isEqualTo("Java Pro");
         assertThat(course.getDescription()).isEqualTo("Description");

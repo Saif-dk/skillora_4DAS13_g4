@@ -9,7 +9,6 @@ com\skillora\course\api\CourseControllerTest.class
 com\skillora\course\api\LessonControllerTest.class
 com\skillora\course\CourseMapperTest.class
 com\skillora\course\GlobalExceptionHandlerTest$TestController.class
-com\skillora\course\event\PaymentSucceededListenerTest.class
 com\skillora\course\api\SecurityConfigTest.class
 com\skillora\course\CourseRepositoryTest.class
 com\skillora\course\api\ResourceControllerTest.class
