@@ -13,7 +13,7 @@ public class EnrollmentResponse {
 
     private Long id;
     private Long classroomId;
-    private Long studentId;
+    private String studentId;
     private LocalDateTime enrolledAt;
     private String status;
 }

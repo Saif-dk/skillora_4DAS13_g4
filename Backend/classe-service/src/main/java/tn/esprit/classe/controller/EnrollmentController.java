@@ -37,7 +37,7 @@ public class EnrollmentController {
     }
 
     @GetMapping("/enrollments")
-    List<EnrollmentResponse> byStudent(@RequestParam Long studentId) {
+    List<EnrollmentResponse> byStudent(@RequestParam String studentId) {
         return enrollmentService.findByStudent(studentId);
     }
 

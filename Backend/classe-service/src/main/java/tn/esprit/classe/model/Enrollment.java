@@ -31,7 +31,7 @@ public class Enrollment {
     private Long id;
 
     @Column(nullable = false)
-    private Long studentId;
+    private String studentId;
 
     @Column(nullable = false)
     private LocalDateTime enrolledAt;

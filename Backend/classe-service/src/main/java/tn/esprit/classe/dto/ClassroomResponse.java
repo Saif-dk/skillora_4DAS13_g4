@@ -14,8 +14,8 @@ public class ClassroomResponse {
     private Long id;
     private String name;
     private String description;
-    private Long courseId;
-    private Long instructorId;
+    private String courseId;
+    private String instructorId;
     private Integer capacity;
     private String status;
     private List<SessionResponse> sessions;

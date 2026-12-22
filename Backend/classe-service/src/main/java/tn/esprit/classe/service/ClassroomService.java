@@ -9,7 +9,7 @@ public interface ClassroomService {
 
     ClassroomResponse create(ClassroomRequest request);
 
-    List<ClassroomResponse> findAll(Long courseId, Long instructorId);
+    List<ClassroomResponse> findAll(String courseId, String instructorId);
 
     ClassroomResponse findById(Long id);
 

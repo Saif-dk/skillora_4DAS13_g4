@@ -32,8 +32,8 @@ public class ClassroomController {
     }
 
     @GetMapping
-    List<ClassroomResponse> list(@RequestParam(required = false) Long courseId,
-                                 @RequestParam(required = false) Long instructorId) {
+    List<ClassroomResponse> list(@RequestParam(required = false) String courseId,
+                                 @RequestParam(required = false) String instructorId) {
         return classroomService.findAll(courseId, instructorId);
     }
 

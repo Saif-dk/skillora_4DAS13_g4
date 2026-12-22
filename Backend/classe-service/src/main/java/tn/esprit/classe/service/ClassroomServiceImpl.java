@@ -44,13 +44,15 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClassroomResponse> findAll(Long courseId, Long instructorId) {
+    public List<ClassroomResponse> findAll(String courseId, String instructorId) {
         List<Classroom> classrooms;
-        if (courseId != null && instructorId != null) {
+        boolean hasCourse = courseId != null && !courseId.isBlank();
+        boolean hasInstructor = instructorId != null && !instructorId.isBlank();
+        if (hasCourse && hasInstructor) {
             classrooms = classroomRepository.findByCourseIdAndInstructorId(courseId, instructorId);
-        } else if (courseId != null) {
+        } else if (hasCourse) {
             classrooms = classroomRepository.findByCourseId(courseId);
-        } else if (instructorId != null) {
+        } else if (hasInstructor) {
             classrooms = classroomRepository.findByInstructorId(instructorId);
         } else {
             classrooms = classroomRepository.findAll();
@@ -103,12 +105,14 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setCapacity(request.getCapacity());
     }
 
-    private void checkCourseExists(Long courseId) {
+    private void checkCourseExists(String courseId) {
         if (!courseCheckEnabled) {
             return;
         }
         try {
             courseClient.getCourseById(courseId);
+        } catch (FeignException.NotFound exception) {
+            throw new ResourceNotFoundException("Cours introuvable");
         } catch (FeignException exception) {
             if (exception.status() == 404) {
                 throw new ResourceNotFoundException("Cours introuvable");
