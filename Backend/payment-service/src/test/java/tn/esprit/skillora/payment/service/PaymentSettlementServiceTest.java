@@ -5,6 +5,7 @@ import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.dto.ProviderOutcome;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
+import tn.esprit.skillora.payment.messaging.PaymentEventData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,13 +30,14 @@ class PaymentSettlementServiceTest {
 
     @Mock PaymentRepository payments;
     @Mock InvoiceService invoiceService;
+    @Mock PaymentEventOutbox eventOutbox;
     @InjectMocks PaymentSettlementService service;
 
     private Payment payment(PaymentStatus status) {
         Payment p = new Payment();
         ReflectionTestUtils.setField(p, "id", 1L);
         p.setStudentId("u1");
-        p.setCourseId(5L);
+        p.setCourseId("5");
         p.setAmount(new BigDecimal("100.00"));
         p.setCurrency("EUR");
         p.setTransactionReference("REF");
@@ -53,6 +55,10 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.SUCCESS, p.getStatus());
         assertNotNull(p.getPaymentDate());
         verify(invoiceService).issueFor(p);
+        verify(eventOutbox).enqueue(
+                org.mockito.ArgumentMatchers.eq("PaymentSucceeded"),
+                org.mockito.ArgumentMatchers.eq("payment.succeeded"),
+                any(PaymentEventData.PaymentSucceeded.class));
     }
 
     @Test
@@ -63,6 +69,7 @@ class PaymentSettlementServiceTest {
         service.settle("REF", ProviderOutcome.SUCCESS, null);
 
         verifyNoInteractions(invoiceService);
+        verifyNoInteractions(eventOutbox);
         verify(payments, never()).save(any(Payment.class));
     }
 
@@ -76,6 +83,10 @@ class PaymentSettlementServiceTest {
         assertEquals(PaymentStatus.FAILED, p.getStatus());
         assertEquals("Card declined", p.getFailureReason());
         verifyNoInteractions(invoiceService);
+        verify(eventOutbox).enqueue(
+                org.mockito.ArgumentMatchers.eq("PaymentFailed"),
+                org.mockito.ArgumentMatchers.eq("payment.failed"),
+                any(PaymentEventData.PaymentFailed.class));
     }
 
     @Test
@@ -91,6 +102,10 @@ class PaymentSettlementServiceTest {
         service.markFailed(1L, "expired");
         assertEquals(PaymentStatus.FAILED, pending.getStatus());
         assertEquals("expired", pending.getFailureReason());
+        verify(eventOutbox).enqueue(
+                org.mockito.ArgumentMatchers.eq("PaymentFailed"),
+                org.mockito.ArgumentMatchers.eq("payment.failed"),
+                any(PaymentEventData.PaymentFailed.class));
     }
 
     @Test

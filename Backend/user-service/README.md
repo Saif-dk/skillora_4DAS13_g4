@@ -83,13 +83,15 @@ Fichier : `src/main/resources/application.properties`
 |---|---|---|
 | `spring.application.name` | `USER-SERVICE` | Nom d'enregistrement dans Eureka |
 | `server.port` | `8086` | Port d'écoute HTTP |
-| `spring.data.mongodb.uri` | `mongodb://localhost:27017/elearning_users` | URI de connexion MongoDB |
+| `spring.data.mongodb.uri` | `mongodb://localhost:27017/elearning_users?serverSelectionTimeoutMS=2000&connectTimeoutMS=2000` | URI de connexion MongoDB (avec timeouts courts de 2 s) |
 | `spring.data.mongodb.auto-index-creation` | `true` | Crée automatiquement les index (`@Indexed`) |
 | `eureka.client.service-url.defaultZone` | `http://localhost:8761/eureka` | URL du serveur Eureka |
 | `eureka.instance.prefer-ip-address` | `true` | Enregistre l'IP plutôt que le hostname |
+| `eureka.client.healthcheck.enabled` | `true` | Synchronise le statut Eureka avec Actuator Health |
 | `app.jwt.secret` | `ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!` | **Clé HMAC-SHA256 — à changer en production** |
 | `app.jwt.expiration-ms` | `86400000` | Durée de validité du token (24 h) |
-| `management.endpoints.web.exposure.include` | `health,info` | Endpoints Actuator exposés |
+| `management.endpoints.web.exposure.include` | `health,info,metrics` | Endpoints Actuator exposés |
+| `management.endpoint.health.show-details` | `always` | Affiche le détail des composants dans `/actuator/health` |
 
 > **Remarque :** `app.jwt.secret` doit être **identique** dans user-service, complaint-service et forum-service.
 
@@ -115,8 +117,9 @@ Fichier : `src/main/resources/application.properties`
 | `email` | String | Unique, indexé | Email (normalisé en minuscules) |
 | `passwordHash` | String | — | Mot de passe haché en BCrypt (`$2a$...`) |
 | `roleId` | String | FK → roles._id | Référence au rôle |
-| `status` | String | — | Statut : `ACTIVE` |
+| `status` | String (`UserStatus`) | — | Statut : `ACTIVE` ou `INACTIVE` |
 | `createdAt` | Instant | — | Date de création (UTC) |
+| `updatedAt` | Instant | — | Date de dernière modification (UTC) |
 
 ---
 
@@ -194,6 +197,21 @@ Au démarrage, `DataInitializer` crée automatiquement :
 ## 10. API — Endpoints
 
 Préfixe commun : `/api/v1`
+
+| Méthode | URL | Rôle requis | Codes HTTP | Description |
+|---|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Public | `201`, `400`, `409` | Inscription (`STUDENT` ou `TEACHER`, statut `ACTIVE`) |
+| `POST` | `/api/v1/auth/login` | Public | `200`, `400`, `401`, `403` | Connexion JWT (`403` si compte `INACTIVE`) |
+| `GET` | `/api/v1/users/me` | Authentifié | `200`, `401`, `403`, `404` | Consulter son profil |
+| `PUT` | `/api/v1/users/me` | Authentifié | `200`, `400`, `401`, `403` | Modifier `firstName` et `lastName` |
+| `PUT` | `/api/v1/users/me/password` | Authentifié | `200`, `400`, `401`, `403` | Changer son mot de passe (min 8 car.) |
+| `DELETE` | `/api/v1/users/me` | `STUDENT`, `TEACHER` | `204`, `401`, `403` | Supprimer son propre compte (`403` pour `ADMIN`) |
+| `GET` | `/api/v1/admin/users` | `ADMIN` (`?role=&status=&q=`) | `200`, `400`, `401`, `403` | Lister les utilisateurs avec filtres optionnels |
+| `GET` | `/api/v1/admin/users/{id}` | `ADMIN` | `200`, `401`, `403`, `404` | Obtenir un utilisateur par ID |
+| `PUT` | `/api/v1/admin/users/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404` | Modifier prénom, nom et rôle (`STUDENT`/`TEACHER`, hors `ADMIN`) |
+| `PATCH` | `/api/v1/admin/users/{id}/activate` | `ADMIN` | `200`, `401`, `403`, `404`, `409` | Activer un compte (`409` si déjà `ACTIVE`) |
+| `PATCH` | `/api/v1/admin/users/{id}/deactivate` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Désactiver un compte (interdit sur soi-même ou un `ADMIN`) |
+| `DELETE` | `/api/v1/admin/users/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404` | Supprimer un compte (interdit sur soi-même ou un `ADMIN`) |
 
 ### POST /api/v1/auth/register — Inscription (public)
 
@@ -338,9 +356,26 @@ curl -X GET http://localhost:8086/api/v1/admin/users ^
 | Point | Comment vérifier |
 |---|---|
 | Eureka | `http://localhost:8761` → voir `USER-SERVICE` dans la liste |
-| Actuator health | `GET http://localhost:8086/actuator/health` → `{"status":"UP"}` |
+| Actuator health | `GET http://localhost:8086/actuator/health` → `{"status":"UP", ...}` |
+| Actuator info | `GET http://localhost:8086/actuator/info` → métadonnées de l'application |
 | MongoDB Compass | Base `elearning_users` → collections `roles` (3 docs) et `users` (1 doc admin) |
 | passwordHash | Doit commencer par `$2a$` (BCrypt) |
+
+---
+
+## Supervision
+
+Le service expose les endpoints Spring Boot Actuator suivants (accessibles sans JWT) :
+
+- **`GET /actuator/health`** : état global du service et détail des composants (`mongo`, `diskSpace`, `ping`, etc. grâce à `management.endpoint.health.show-details=always`).
+- **`GET /actuator/info`** : informations sur le microservice (`info.app.name`, `info.app.version`, `info.app.description`).
+- **`GET /actuator/metrics`** : métriques JVM, HTTP et système.
+
+### Comportement UP / DOWN et synchronisation Eureka
+
+- **Base MongoDB active :** `/actuator/health` répond `200 OK` avec `"status": "UP"` (composant `mongo` à `UP`). Eureka affiche l'instance `USER-SERVICE` en statut **`UP`**.
+- **Panne de MongoDB :** grâce aux timeouts courts (`serverSelectionTimeoutMS=2000`, `connectTimeoutMS=2000`), `/actuator/health` détecte rapidement l'indisponibilité et répond `503 Service Unavailable` avec `"status": "DOWN"` et le composant `mongo` à `"DOWN"`. Avec `eureka.client.healthcheck.enabled=true` (réplication toutes les 5 s), Eureka bascule automatiquement l'instance vers **`DOWN`**. Les appels métier renvoient une réponse JSON **`503`** (`Service temporairement indisponible : base de données injoignable`).
+- **Redémarrage de MongoDB :** dès que MongoDB redevient joignable, `/actuator/health` repasse à **`UP`** (`200 OK`) et Eureka remet automatiquement l'instance à **`UP`** en quelques secondes, **sans redémarrer `user-service`**.
 
 ---
 
@@ -363,6 +398,7 @@ curl -X GET http://localhost:8086/api/v1/admin/users ^
 | `403` | Rôle insuffisant |
 | `404` | Ressource introuvable |
 | `409` | Email déjà utilisé |
+| `503` | Base de données MongoDB injoignable |
 
 ---
 

@@ -30,15 +30,15 @@ public class Payment {
     private String studentName;
 
     /** Reference to the Course service. */
-    @Column(name = "course_id", nullable = false)
-    private Long courseId;
+    @Column(name = "course_id", nullable = false, length = 128)
+    private String courseId;
 
     @Column(name = "course_title")
     private String courseTitle;
 
     /** Optional reference to an enrollment managed by the Classroom service. */
-    @Column(name = "enrollment_id")
-    private Long enrollmentId;
+    @Column(name = "enrollment_id", length = 128)
+    private String enrollmentId;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
@@ -56,6 +56,15 @@ public class Payment {
 
     @Column(name = "transaction_reference", length = 100, unique = true)
     private String transactionReference;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
+    @Column(name = "request_fingerprint", length = 64)
+    private String requestFingerprint;
+
+    @Column(name = "checkout_url", length = 1000)
+    private String checkoutUrl;
 
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
@@ -93,12 +102,12 @@ public class Payment {
     public void setStudentId(String studentId) { this.studentId = studentId; }
     public String getStudentName() { return studentName; }
     public void setStudentName(String studentName) { this.studentName = studentName; }
-    public Long getCourseId() { return courseId; }
-    public void setCourseId(Long courseId) { this.courseId = courseId; }
+    public String getCourseId() { return courseId; }
+    public void setCourseId(String courseId) { this.courseId = courseId; }
     public String getCourseTitle() { return courseTitle; }
     public void setCourseTitle(String courseTitle) { this.courseTitle = courseTitle; }
-    public Long getEnrollmentId() { return enrollmentId; }
-    public void setEnrollmentId(Long enrollmentId) { this.enrollmentId = enrollmentId; }
+    public String getEnrollmentId() { return enrollmentId; }
+    public void setEnrollmentId(String enrollmentId) { this.enrollmentId = enrollmentId; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public String getCurrency() { return currency; }
@@ -109,6 +118,12 @@ public class Payment {
     public void setStatus(PaymentStatus status) { this.status = status; }
     public String getTransactionReference() { return transactionReference; }
     public void setTransactionReference(String transactionReference) { this.transactionReference = transactionReference; }
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+    public String getRequestFingerprint() { return requestFingerprint; }
+    public void setRequestFingerprint(String requestFingerprint) { this.requestFingerprint = requestFingerprint; }
+    public String getCheckoutUrl() { return checkoutUrl; }
+    public void setCheckoutUrl(String checkoutUrl) { this.checkoutUrl = checkoutUrl; }
     public String getFailureReason() { return failureReason; }
     public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
     public BigDecimal getRefundedAmount() { return refundedAmount; }

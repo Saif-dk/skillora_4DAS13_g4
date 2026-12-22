@@ -5,7 +5,12 @@ import tn.esprit.skillora.payment.dto.ProviderNotification;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.service.PaymentSettlementService;
 import tn.esprit.skillora.payment.service.WebhookSignatureVerifier;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -32,7 +37,23 @@ public class WebhookController {
     }
 
     @PostMapping("/webhook")
+    @SecurityRequirements
     public ResponseEntity<Map<String, Object>> receive(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "JSON payment-provider notification. Sign the exact request body with HMAC-SHA256.",
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = ProviderNotification.class),
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "transactionReference": "SIM-replace-with-reference",
+                                      "status": "SUCCESS",
+                                      "reason": ""
+                                    }
+                                    """)
+                    )
+            )
             @RequestBody byte[] body,
             @RequestHeader(name = WebhookSignatureVerifier.HEADER, required = false) String signature) {
 

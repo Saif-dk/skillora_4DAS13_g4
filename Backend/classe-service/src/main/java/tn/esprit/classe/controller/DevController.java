@@ -32,6 +32,7 @@ public class DevController {
         data.put("amount", "150.00");
         data.put("currency", "EUR");
 
+
         EventEnvelope event = new EventEnvelope();
         event.setEventId("event-" + UUID.randomUUID());
         event.setEventType("PaymentSucceeded");

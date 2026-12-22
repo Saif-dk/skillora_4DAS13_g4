@@ -80,13 +80,17 @@ Fichier : `src/main/resources/application.properties`
 | `spring.datasource.url` | `jdbc:mysql://localhost:3306/elearning_complaints?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC` | URL JDBC MySQL (la base `elearning_complaints` est créée automatiquement) |
 | `spring.datasource.username` | `root` | Utilisateur MySQL |
 | `spring.datasource.password` | *(vide)* | Mot de passe MySQL |
+| `spring.datasource.hikari.connection-timeout` | `2000` | Timeout de connexion HikariCP (2 s) |
+| `spring.datasource.hikari.validation-timeout` | `2000` | Timeout de validation HikariCP (2 s) |
 | `spring.jpa.hibernate.ddl-auto` | `update` | Création / mise à jour automatique des tables |
 | `spring.jpa.show-sql` | `true` | Affichage des requêtes SQL dans les logs |
 | `spring.jpa.open-in-view` | `false` | Désactive Open Session in View |
 | `eureka.client.service-url.defaultZone` | `http://localhost:8761/eureka` | URL du serveur Eureka |
 | `eureka.instance.prefer-ip-address` | `true` | Enregistrement avec l'adresse IP |
+| `eureka.client.healthcheck.enabled` | `true` | Synchronise le statut Eureka avec Actuator Health |
 | `app.jwt.secret` | `ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!` | **Doit être IDENTIQUE à celui de `user-service`** |
-| `management.endpoints.web.exposure.include` | `health,info` | Endpoints Actuator exposés |
+| `management.endpoints.web.exposure.include` | `health,info,metrics` | Endpoints Actuator exposés |
+| `management.endpoint.health.show-details` | `always` | Affiche le détail des composants dans `/actuator/health` |
 
 ---
 
@@ -218,15 +222,26 @@ Au démarrage, `DataInitializer` (`CommandLineRunner`) insère les référentiel
 
 Préfixe commun : `/api/v1`. **Tous les endpoints ci-dessous nécessitent un JWT valide.**
 
-| Méthode | URL | Accès | Codes HTTP |
-|---|---|---|---|
-| `GET` | `/api/v1/complaint-categories` | Authentifié | `200`, `401` |
-| `GET` | `/api/v1/complaint-statuses` | Authentifié | `200`, `401` |
-| `POST` | `/api/v1/complaints` | `STUDENT`, `TEACHER` | `201`, `400`, `401`, `403`, `404` |
-| `GET` | `/api/v1/complaints` | Authentifié (`?status=` optionnel) | `200`, `400`, `401` |
-| `GET` | `/api/v1/complaints/{id}` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` |
-| `POST` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `201`, `400`, `401`, `403`, `404`, `409` |
-| `PATCH` | `/api/v1/admin/complaints/{id}/status` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` |
+| Méthode | URL | Rôle requis | Codes HTTP | Description |
+|---|---|---|---|---|
+| `GET` | `/api/v1/complaint-categories` | Authentifié | `200`, `401` | Lister toutes les catégories |
+| `POST` | `/api/v1/complaint-categories` | `ADMIN` | `201`, `400`, `401`, `403`, `409` | Créer une catégorie (nom unique insensible à la casse) |
+| `PUT` | `/api/v1/complaint-categories/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Modifier une catégorie |
+| `DELETE` | `/api/v1/complaint-categories/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409` | Supprimer une catégorie (409 si utilisée) |
+| `GET` | `/api/v1/complaint-statuses` | Authentifié | `200`, `401` | Lister les statuts (lecture seule) |
+| `POST` | `/api/v1/complaints` | `STUDENT`, `TEACHER` | `201`, `400`, `401`, `403`, `404` | Créer une réclamation (`OPEN`) |
+| `GET` | `/api/v1/complaints` | Authentifié (`?status=` optionnel) | `200`, `400`, `401` | Lister ses réclamations (ou toutes si `ADMIN`) |
+| `GET` | `/api/v1/complaints/{id}` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` | Consulter une réclamation avec ses réponses |
+| `PUT` | `/api/v1/complaints/{id}` | Propriétaire uniquement (`OPEN`) | `200`, `400`, `401`, `403`, `404`, `409` | Modifier sujet, description, catégorie |
+| `DELETE` | `/api/v1/complaints/{id}` | Propriétaire (`OPEN`) ou `ADMIN` (toujours) | `204`, `400`, `401`, `403`, `404`, `409` | Supprimer une réclamation et ses réponses |
+| `GET` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `200`, `400`, `401`, `403`, `404` | Lister les réponses par date croissante |
+| `POST` | `/api/v1/complaints/{id}/replies` | Propriétaire ou `ADMIN` | `201`, `400`, `401`, `403`, `404`, `409` | Ajouter une réponse (`OPEN` → `IN_PROGRESS` si `ADMIN`) |
+| `PUT` | `/api/v1/complaints/{id}/replies/{replyId}` | Auteur uniquement (non clôturée) | `200`, `400`, `401`, `403`, `404`, `409` | Modifier le contenu d'une réponse |
+| `DELETE` | `/api/v1/complaints/{id}/replies/{replyId}` | Auteur ou `ADMIN` | `204`, `400`, `401`, `403`, `404` | Supprimer une réponse |
+| `GET` | `/api/v1/admin/complaints` | `ADMIN` (`?status=&categoryId=&q=`) | `200`, `400`, `401`, `403` | Lister toutes les réclamations avec filtres |
+| `GET` | `/api/v1/admin/complaints/stats` | `ADMIN` | `200`, `401`, `403` | Statistiques globales (`total`, `byStatus`, `byCategory`) |
+| `PATCH` | `/api/v1/admin/complaints/{id}/assign` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | S'assigner la réclamation (`assignedAdminId`) |
+| `PATCH` | `/api/v1/admin/complaints/{id}/status` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409` | Changer le statut (`IN_PROGRESS`, `ACCEPTED`, `REJECTED`) |
 
 ### Exemples de payloads
 
@@ -380,14 +395,31 @@ curl -X PATCH http://localhost:8087/api/v1/admin/complaints/REMPLACER_PAR_ID/sta
 ## 17. Vérification
 
 - **Eureka** : vérifier la présence de `COMPLAINT-SERVICE` sur [http://localhost:8761](http://localhost:8761).
-- **Actuator Health** : [http://localhost:8087/actuator/health](http://localhost:8087/actuator/health) doit retourner `{"status":"UP"}`.
+- **Actuator Health** : [http://localhost:8087/actuator/health](http://localhost:8087/actuator/health) doit retourner `{"status":"UP", ...}`.
+- **Actuator Info** : [http://localhost:8087/actuator/info](http://localhost:8087/actuator/info) retourne les métadonnées de l'application.
 - **phpMyAdmin / MySQL** : vérifier la création automatique de la base `elearning_complaints` et des 4 tables (`complaint_categories`, `complaint_statuses`, `complaints`, `complaint_replies`).
+
+---
+
+## Supervision
+
+Le service expose les endpoints Spring Boot Actuator suivants (accessibles sans JWT) :
+
+- **`GET /actuator/health`** : état global du service et détail des composants (`db`, `diskSpace`, `ping`, etc. grâce à `management.endpoint.health.show-details=always`).
+- **`GET /actuator/info`** : informations sur le microservice (`info.app.name`, `info.app.version`, `info.app.description`).
+- **`GET /actuator/metrics`** : métriques JVM, HTTP et système.
+
+### Comportement UP / DOWN et synchronisation Eureka
+
+- **Base MySQL active :** `/actuator/health` répond `200 OK` avec `"status": "UP"` (composant `db` à `UP`). Eureka affiche l'instance `COMPLAINT-SERVICE` en statut **`UP`**.
+- **Panne de MySQL :** grâce aux timeouts courts HikariCP (`connection-timeout=2000`, `validation-timeout=2000`), `/actuator/health` détecte rapidement la coupure et répond `503 Service Unavailable` avec `"status": "DOWN"` et le composant `db` à `"DOWN"`. Avec `eureka.client.healthcheck.enabled=true` (réplication toutes les 5 s), Eureka bascule automatiquement l'instance vers **`DOWN`**. Les endpoints métier renvoient une réponse JSON **`503`** (`Service temporairement indisponible : base de données injoignable`).
+- **Redémarrage de MySQL :** dès que MySQL redevient disponible, `/actuator/health` repasse à **`UP`** (`200 OK`) et Eureka remet automatiquement l'instance à **`UP`** en quelques secondes, **sans redémarrer `complaint-service`**.
 
 ---
 
 ## 18. Format JSON des erreurs
 
-Toutes les erreurs (sécurité `401`/`403`, validation `400`, métier `400`/`403`/`404`/`409`) suivent le format unifié :
+Toutes les erreurs (sécurité `401`/`403`, validation `400`, métier `400`/`403`/`404`/`409`, base de données injoignable `503`) suivent le format unifié :
 
 ```json
 {
@@ -406,7 +438,7 @@ Toutes les erreurs (sécurité `401`/`403`, validation `400`, métier `400`/`403
 - Politique de session `STATELESS` avec désactivation de CSRF.
 - Authentification par filtre `JwtAuthFilter` (`OncePerRequestFilter`) avant `UsernamePasswordAuthenticationFilter`.
 - Endpoints publics : `/actuator/**`, `/error`, `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**`.
-- Endpoints admin : `/api/v1/admin/**` protégés par `hasRole("ADMIN")`.
+- Endpoints admin : `/api/v1/admin/**` ainsi que `POST`, `PUT`, `DELETE` sur `/api/v1/complaint-categories/**` protégés par `hasRole("ADMIN")`.
 - Tout autre endpoint exige un JWT valide (`anyRequest().authenticated()`).
 - Les réponses `401` et `403` de Spring Security sont formatées en JSON via `AuthenticationEntryPoint` et `AccessDeniedHandler`.
 

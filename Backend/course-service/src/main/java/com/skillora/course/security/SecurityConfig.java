@@ -32,7 +32,7 @@ public class SecurityConfig {
                 "http://localhost:4200", "http://127.0.0.1:4200", "http://[::1]:4200",
                 "http://localhost:8082", "http://localhost:8085", "http://localhost:8089", "http://127.0.0.1:8089"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Correlation-Id"));
         cors.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource corsSource = new UrlBasedCorsConfigurationSource();
@@ -49,11 +49,16 @@ public class SecurityConfig {
                                 writeError(response, 403, "Acces refuse")))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
-                        .requestMatchers("/api/v1/**").permitAll()
-                        .anyRequest().permitAll())
+                        .requestMatchers(HttpMethod.POST, MUTATING_API_PATTERNS).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, MUTATING_API_PATTERNS).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, MUTATING_API_PATTERNS).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, MUTATING_API_PATTERNS).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers("/api/v1/internal/**").hasRole("INTERNAL")
+                        .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

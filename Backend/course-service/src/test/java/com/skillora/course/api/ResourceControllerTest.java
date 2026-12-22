@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillora.course.api.dto.ResourceCreateRequest;
 import com.skillora.course.api.dto.ResourceResponse;
 import com.skillora.course.domain.enumeration.ResourceType;
-import com.skillora.course.security.JwtService;
 import com.skillora.course.service.ResourceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -34,11 +35,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class ResourceControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @DynamicPropertySource
+    static void jwks(DynamicPropertyRegistry registry) {
+        TestJwtSupport.register(registry);
+    }
 
     @Autowired
-    private JwtService jwtService;
+    private MockMvc mockMvc;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -51,18 +54,18 @@ class ResourceControllerTest {
         ResourceCreateRequest body = bodyWithSpoofedIds();
         ResourceCreateRequest attached = new ResourceCreateRequest(
                 10L, null, body.name(), body.type(), body.url(), body.size());
-        when(resourceService.createResource(eq(attached), eq(42L), eq("PROFESSOR")))
+        when(resourceService.createResource(eq(attached), eq(42L), eq("TEACHER")))
                 .thenReturn(resource(5L, 10L, null));
 
         mockMvc.perform(post("/api/v1/courses/10/resources")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(5))
                 .andExpect(jsonPath("$.courseId").value(10));
 
-        verify(resourceService).createResource(eq(attached), eq(42L), eq("PROFESSOR"));
+        verify(resourceService).createResource(eq(attached), eq(42L), eq("TEACHER"));
     }
 
     @Test
@@ -70,26 +73,26 @@ class ResourceControllerTest {
         ResourceCreateRequest body = bodyWithSpoofedIds();
         ResourceCreateRequest attached = new ResourceCreateRequest(
                 null, 20L, body.name(), body.type(), body.url(), body.size());
-        when(resourceService.createResource(eq(attached), eq(42L), eq("PROFESSOR")))
+        when(resourceService.createResource(eq(attached), eq(42L), eq("TEACHER")))
                 .thenReturn(resource(6L, null, 20L));
 
         mockMvc.perform(post("/api/v1/lessons/20/resources")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(6))
                 .andExpect(jsonPath("$.lessonId").value(20));
 
-        verify(resourceService).createResource(eq(attached), eq(42L), eq("PROFESSOR"));
+        verify(resourceService).createResource(eq(attached), eq(42L), eq("TEACHER"));
     }
 
     @Test
     void getResourceByIdReturns200() throws Exception {
-        when(resourceService.getResourceById(5L, 42L, "PROFESSOR")).thenReturn(resource(5L, 10L, null));
+        when(resourceService.getResourceById(5L, 42L, "TEACHER")).thenReturn(resource(5L, 10L, null));
 
         mockMvc.perform(get("/api/v1/resources/5")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Support"));
     }
@@ -97,16 +100,16 @@ class ResourceControllerTest {
     @Test
     void deleteResourceReturns204() throws Exception {
         mockMvc.perform(delete("/api/v1/resources/5")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR")))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER")))
                 .andExpect(status().isNoContent());
 
-        verify(resourceService).deleteResource(5L, 42L, "PROFESSOR");
+        verify(resourceService).deleteResource(5L, 42L, "TEACHER");
     }
 
     @Test
     void invalidBodyReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/courses/10/resources")
-                        .header(HttpHeaders.AUTHORIZATION, bearer("PROFESSOR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer("TEACHER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"\",\"type\":\"PDF\",\"url\":\"https://exemple.fr/pdf\"}"))
                 .andExpect(status().isBadRequest())
@@ -142,7 +145,7 @@ class ResourceControllerTest {
     }
 
     private String bearer(String role) {
-        return "Bearer " + jwtService.generateToken("enseignant@skillora.fr", 42L, role);
+        return TestJwtSupport.bearer("enseignant@skillora.fr", 42L, role);
     }
 
     private ResourceResponse resource(Long id, Long courseId, Long lessonId) {

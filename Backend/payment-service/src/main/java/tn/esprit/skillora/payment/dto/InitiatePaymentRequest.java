@@ -14,9 +14,9 @@ import java.math.BigDecimal;
 public record InitiatePaymentRequest(
         @NotBlank @Size(max = 64) String studentId,
         @Size(max = 255) String studentName,
-        @NotNull Long courseId,
+        @NotBlank @Size(max = 128) String courseId,
         @Size(max = 255) String courseTitle,
-        Long enrollmentId,
+        @NotBlank @Size(max = 128) String enrollmentId,
         @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount,
         @Pattern(regexp = "[A-Za-z]{3}") String currency,
         @NotNull PaymentMethod paymentMethod) {

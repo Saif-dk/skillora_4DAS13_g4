@@ -9,7 +9,6 @@ import com.skillora.course.api.exception.BusinessConflictException;
 import com.skillora.course.api.exception.ForbiddenOperationException;
 import com.skillora.course.domain.entity.Course;
 import com.skillora.course.domain.enumeration.CourseStatus;
-import com.skillora.course.event.CourseCreatedEvent;
 import com.skillora.course.event.CourseEventPublisher;
 import com.skillora.course.repository.CourseRepository;
 import com.skillora.course.service.impl.CourseServiceImpl;
@@ -30,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -101,7 +101,7 @@ class CourseServiceImplTest {
             return course;
         });
         CourseCreateRequest request = new CourseCreateRequest(
-                "Java", "Description", "Dev", "DEBUTANT", CourseStatus.PUBLISHED, BigDecimal.TEN);
+                "Java", "Description", "Dev", "DEBUTANT", CourseStatus.PUBLISHED, BigDecimal.TEN, "EUR");
 
         CourseResponse response = service.createCourse(request, 55L);
 
@@ -111,15 +111,7 @@ class CourseServiceImplTest {
         assertThat(response.teacherId()).isEqualTo(55L);
         assertThat(captor.getValue().getStatus()).isEqualTo(CourseStatus.DRAFT);
         assertThat(captor.getValue().getTeacherId()).isEqualTo(55L);
-
-        ArgumentCaptor<CourseCreatedEvent> eventCaptor = ArgumentCaptor.forClass(CourseCreatedEvent.class);
-        verify(courseEventPublisher).publishCourseCreated(eventCaptor.capture());
-        CourseCreatedEvent event = eventCaptor.getValue();
-        assertThat(event.eventId()).isNotBlank();
-        assertThat(event.courseId()).isEqualTo(10L);
-        assertThat(event.title()).isEqualTo("Java");
-        assertThat(event.teacherId()).isEqualTo(55L);
-        assertThat(event.occurredAt()).isNotNull();
+        verifyNoInteractions(courseEventPublisher);
     }
 
     @Test
@@ -128,7 +120,7 @@ class CourseServiceImplTest {
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
         CourseUpdateRequest request = new CourseUpdateRequest(
-                "Java Pro", null, null, null, CourseStatus.PUBLISHED, BigDecimal.TEN);
+                "Java Pro", null, null, null, CourseStatus.PUBLISHED, BigDecimal.TEN, "EUR");
 
         CourseResponse response = service.updateCourse(1L, request, 42L, "TEACHER");
 

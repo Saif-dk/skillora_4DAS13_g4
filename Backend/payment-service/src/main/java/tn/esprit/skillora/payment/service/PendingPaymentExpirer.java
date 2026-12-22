@@ -38,7 +38,7 @@ public class PendingPaymentExpirer {
         Instant cutoff = Instant.now().minus(Duration.ofMinutes(properties.getPendingExpiryMinutes()));
         List<Payment> stale = payments.findByStatusAndCreatedAtBefore(PaymentStatus.PENDING, cutoff);
         for (Payment payment : stale) {
-            settlement.markFailed(payment.getId(), "Payment expired before completion");
+            settlement.markFailed(payment.getId(), "Payment expired before completion", "PAYMENT_EXPIRED");
         }
         if (!stale.isEmpty()) {
             log.info("Expired {} stale pending payment(s)", stale.size());

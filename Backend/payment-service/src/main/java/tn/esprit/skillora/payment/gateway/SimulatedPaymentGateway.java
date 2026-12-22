@@ -36,7 +36,8 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void refund(String transactionReference, BigDecimal amount, String currency) {
+    public void refund(String transactionReference, String idempotencyKey, String correlationId,
+                       BigDecimal amount, String currency) {
         log.info("[simulated provider] refund of {} {} accepted for ref={}", amount, currency, transactionReference);
     }
 }

@@ -12,4 +12,5 @@ public interface ComplaintRepository extends JpaRepository<Complaint, String> {
     List<Complaint> findByRequesterId(String requesterId);
     List<Complaint> findByStatus(ComplaintStatus status);
     List<Complaint> findByRequesterIdAndStatus(String requesterId, ComplaintStatus status);
+    boolean existsByCategoryId(String categoryId);
 }

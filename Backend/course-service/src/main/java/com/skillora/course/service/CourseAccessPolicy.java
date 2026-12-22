@@ -26,8 +26,20 @@ public class CourseAccessPolicy {
             return false;
         }
         return isAdmin(role)
+                || isInternal(role)
                 || isOwner(course, userId)
                 || course.getStatus() == CourseStatus.PUBLISHED;
+    }
+
+    private boolean isInternal(String role) {
+        if (role == null || role.isBlank()) {
+            return false;
+        }
+        String normalized = role.trim().toUpperCase(java.util.Locale.ROOT);
+        if (normalized.startsWith("ROLE_")) {
+            normalized = normalized.substring("ROLE_".length());
+        }
+        return "INTERNAL".equals(normalized);
     }
 
     public boolean canModify(Course course, Long userId, String role) {

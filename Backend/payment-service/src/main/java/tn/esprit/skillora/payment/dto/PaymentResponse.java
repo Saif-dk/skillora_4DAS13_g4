@@ -11,9 +11,9 @@ import java.time.Instant;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PaymentResponse(
         Long id,
-        Long courseId,
+        String courseId,
         String courseTitle,
-        Long enrollmentId,
+        String enrollmentId,
         String studentId,
         BigDecimal amount,
         BigDecimal refundedAmount,

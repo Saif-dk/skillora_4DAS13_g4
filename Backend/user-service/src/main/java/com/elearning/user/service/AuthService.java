@@ -1,46 +1,69 @@
 package com.elearning.user.service;
 
+import com.elearning.user.config.ServiceClientProperties;
+import com.elearning.user.dto.AdminUpdateUserRequest;
 import com.elearning.user.dto.AuthResponse;
+import com.elearning.user.dto.ChangePasswordRequest;
 import com.elearning.user.dto.LoginRequest;
+import com.elearning.user.dto.MessageResponse;
 import com.elearning.user.dto.RegisterRequest;
+import com.elearning.user.dto.ServiceTokenRequest;
+import com.elearning.user.dto.ServiceTokenResponse;
+import com.elearning.user.dto.UpdateProfileRequest;
 import com.elearning.user.dto.UserResponse;
+import com.elearning.user.event.UserEventPublisher;
 import com.elearning.user.exception.BadRequestException;
+import com.elearning.user.exception.ConflictException;
 import com.elearning.user.exception.EmailAlreadyUsedException;
+import com.elearning.user.exception.ForbiddenOperationException;
 import com.elearning.user.exception.InvalidCredentialsException;
 import com.elearning.user.exception.ResourceNotFoundException;
 import com.elearning.user.model.Role;
 import com.elearning.user.model.User;
+import com.elearning.user.model.UserStatus;
 import com.elearning.user.repository.RoleRepository;
 import com.elearning.user.repository.UserRepository;
 import com.elearning.user.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class AuthService {
 
+    private static final Set<String> VALID_ROLES = Set.of("STUDENT", "TEACHER", "ADMIN");
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final UserEventPublisher userEventPublisher;
+    private final ServiceClientProperties serviceClientProperties;
 
     public AuthService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       UserEventPublisher userEventPublisher,
+                       ServiceClientProperties serviceClientProperties) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.userEventPublisher = userEventPublisher;
+        this.serviceClientProperties = serviceClientProperties;
     }
 
     public UserResponse register(RegisterRequest request) {
         String email = request.getEmail().trim().toLowerCase();
-        String roleName = resolveRoleName(request.getRole());
+        String roleName = resolveRegisterRoleName(request.getRole());
 
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyUsedException(email);
@@ -49,17 +72,25 @@ public class AuthService {
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new BadRequestException("Role not found in database: " + roleName));
 
+        Instant now = Instant.now();
         User user = User.builder()
-                .firstName(request.getFirstName())
-                .lastName(request.getLastName())
+                .firstName(request.getFirstName().trim())
+                .lastName(request.getLastName().trim())
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .roleId(role.getId())
-                .status("ACTIVE")
-                .createdAt(Instant.now())
+                .status(UserStatus.ACTIVE)
+                .createdAt(now)
+                .updatedAt(now)
                 .build();
 
-        return toUserResponse(userRepository.save(user), role.getName());
+        User saved = userRepository.save(user);
+        try {
+            userEventPublisher.publishUserRegistered(saved, role.getName());
+        } catch (Exception ignored) {
+            // Registration must succeed even if event publication throws unexpectedly
+        }
+        return toUserResponse(saved, role.getName());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -72,10 +103,11 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
-        String roleName = roleRepository.findById(user.getRoleId())
-                .map(Role::getName)
-                .orElse("UNKNOWN");
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new ForbiddenOperationException("Compte désactivé, contactez l'administrateur");
+        }
 
+        String roleName = resolveUserRoleName(user);
         String token = jwtService.generateToken(user.getId(), user.getEmail(), roleName);
 
         return AuthResponse.builder()
@@ -85,29 +117,190 @@ public class AuthService {
                 .build();
     }
 
-    public UserResponse getUserById(String userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
+    public ServiceTokenResponse issueServiceToken(ServiceTokenRequest request) {
+        ServiceClientProperties.ClientConfig client = serviceClientProperties.getClients().stream()
+                .filter(c -> c.getClientId() != null && c.getClientId().equals(request.getClientId()))
+                .filter(c -> c.getClientSecret() != null && !c.getClientSecret().isBlank())
+                .filter(c -> MessageDigest.isEqual(
+                        c.getClientSecret().getBytes(StandardCharsets.UTF_8),
+                        request.getClientSecret().getBytes(StandardCharsets.UTF_8)))
+                .findFirst()
+                .orElseThrow(InvalidCredentialsException::new);
 
-        String roleName = roleRepository.findById(user.getRoleId())
-                .map(Role::getName)
-                .orElse("UNKNOWN");
+        long ttl = serviceClientProperties.getExpirationSeconds();
+        List<String> audiences = (client.getAudiences() == null || client.getAudiences().isEmpty())
+                ? List.of("skillora-payment-service", "skillora-classroom-service", "skillora-course-service")
+                : client.getAudiences();
+        String token = jwtService.generateServiceToken(client.getClientId(), audiences, client.getScope(), ttl);
 
-        return toUserResponse(user, roleName);
+        return ServiceTokenResponse.builder()
+                .accessToken(token)
+                .expiresIn(ttl)
+                .tokenType("Bearer")
+                .build();
     }
 
-    public List<UserResponse> getAllUsers() {
+    public UserResponse getUserById(String userId) {
+        User user = findUserOrThrow(userId);
+        return toUserResponse(user, resolveUserRoleName(user));
+    }
+
+    public UserResponse updateProfile(String userId, UpdateProfileRequest request) {
+        User user = findUserOrThrow(userId);
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setUpdatedAt(Instant.now());
+
+        User saved = userRepository.save(user);
+        return toUserResponse(saved, resolveUserRoleName(saved));
+    }
+
+    public MessageResponse changePassword(String userId, ChangePasswordRequest request) {
+        User user = findUserOrThrow(userId);
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("L'ancien mot de passe est incorrect");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+
+        return new MessageResponse("Mot de passe modifié avec succès");
+    }
+
+    public void deleteOwnAccount(String userId) {
+        User user = findUserOrThrow(userId);
+        String roleName = resolveUserRoleName(user);
+
+        if ("ADMIN".equals(roleName)) {
+            throw new ForbiddenOperationException("Un administrateur ne peut pas supprimer son propre compte");
+        }
+
+        userRepository.delete(user);
+        try {
+            userEventPublisher.publishUserDeleted(user, roleName);
+        } catch (Exception ignored) {
+            // Account deletion must succeed even if event enqueue throws unexpectedly
+        }
+    }
+
+    public List<UserResponse> getAllUsers(String roleFilter, String statusFilter, String query) {
+        String normalizedRole = normalizeRoleFilter(roleFilter);
+        UserStatus parsedStatus = parseStatusFilter(statusFilter);
+        String normalizedQuery = (query != null && !query.isBlank()) ? query.trim().toLowerCase() : null;
+
+        Map<String, String> roleNamesById = roleRepository.findAll().stream()
+                .collect(Collectors.toMap(Role::getId, Role::getName, (a, b) -> a));
+
         return userRepository.findAll().stream()
-                .map(user -> {
-                    String roleName = roleRepository.findById(user.getRoleId())
-                            .map(Role::getName)
-                            .orElse("UNKNOWN");
-                    return toUserResponse(user, roleName);
-                })
+                .map(user -> toUserResponse(user, roleNamesById.getOrDefault(user.getRoleId(), "UNKNOWN")))
+                .filter(resp -> normalizedRole == null || normalizedRole.equals(resp.getRole()))
+                .filter(resp -> parsedStatus == null || parsedStatus.name().equals(resp.getStatus()))
+                .filter(resp -> matchesQuery(resp, normalizedQuery))
                 .collect(Collectors.toList());
     }
 
-    private String resolveRoleName(String rawRole) {
+    public UserResponse adminUpdateUser(String id, AdminUpdateUserRequest request) {
+        String targetRoleName = resolveUpdatableRoleName(request.getRole());
+        User user = findUserOrThrow(id);
+        String currentRoleName = resolveUserRoleName(user);
+
+        if ("ADMIN".equals(currentRoleName)) {
+            throw new BadRequestException("On ne modifie pas le rôle d'un compte ADMIN");
+        }
+
+        Role newRole = roleRepository.findByName(targetRoleName)
+                .orElseThrow(() -> new BadRequestException("Role not found in database: " + targetRoleName));
+
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setRoleId(newRole.getId());
+        user.setUpdatedAt(Instant.now());
+
+        return toUserResponse(userRepository.save(user), newRole.getName());
+    }
+
+    public UserResponse activateUser(String id) {
+        User user = findUserOrThrow(id);
+        if (user.getStatus() == UserStatus.ACTIVE) {
+            throw new ConflictException("Ce compte utilisateur est déjà actif");
+        }
+
+        user.setStatus(UserStatus.ACTIVE);
+        user.setUpdatedAt(Instant.now());
+        User saved = userRepository.save(user);
+        String roleName = resolveUserRoleName(saved);
+        try {
+            userEventPublisher.publishUserActivated(saved, roleName);
+        } catch (Exception ignored) {
+            // Activation must succeed even if event enqueue throws unexpectedly
+        }
+        return toUserResponse(saved, roleName);
+    }
+
+    public UserResponse deactivateUser(String id, String currentAdminId) {
+        User user = findUserOrThrow(id);
+
+        if (id.equals(currentAdminId)) {
+            throw new BadRequestException("Un administrateur ne peut pas se désactiver lui-même");
+        }
+
+        String roleName = resolveUserRoleName(user);
+        if ("ADMIN".equals(roleName)) {
+            throw new BadRequestException("Impossible de désactiver un compte ADMIN");
+        }
+
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new ConflictException("Ce compte utilisateur est déjà inactif");
+        }
+
+        user.setStatus(UserStatus.INACTIVE);
+        user.setUpdatedAt(Instant.now());
+        User saved = userRepository.save(user);
+        try {
+            userEventPublisher.publishUserDeactivated(saved, roleName);
+        } catch (Exception ignored) {
+            // Deactivation must succeed even if event enqueue throws unexpectedly
+        }
+        return toUserResponse(saved, roleName);
+    }
+
+    public void adminDeleteUser(String id, String currentAdminId) {
+        User user = findUserOrThrow(id);
+
+        if (id.equals(currentAdminId)) {
+            throw new BadRequestException("Un administrateur ne peut pas supprimer son propre compte");
+        }
+
+        String roleName = resolveUserRoleName(user);
+        if ("ADMIN".equals(roleName)) {
+            throw new BadRequestException("Impossible de supprimer un compte ADMIN");
+        }
+
+        userRepository.delete(user);
+        try {
+            userEventPublisher.publishUserDeleted(user, roleName);
+        } catch (Exception ignored) {
+            // Deletion must succeed even if event enqueue throws unexpectedly
+        }
+    }
+
+    private User findUserOrThrow(String userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
+    }
+
+    private String resolveUserRoleName(User user) {
+        if (user.getRoleId() == null) {
+            return "UNKNOWN";
+        }
+        return roleRepository.findById(user.getRoleId())
+                .map(Role::getName)
+                .orElse("UNKNOWN");
+    }
+
+    private String resolveRegisterRoleName(String rawRole) {
         if (rawRole == null || rawRole.trim().isEmpty()) {
             return "STUDENT";
         }
@@ -121,6 +314,45 @@ public class AuthService {
         return roleName;
     }
 
+    private String resolveUpdatableRoleName(String rawRole) {
+        String roleName = rawRole.trim().toUpperCase();
+        if (!"STUDENT".equals(roleName) && !"TEACHER".equals(roleName)) {
+            throw new BadRequestException("Invalid role: " + roleName + ". Allowed values: STUDENT, TEACHER");
+        }
+        return roleName;
+    }
+
+    private String normalizeRoleFilter(String roleFilter) {
+        if (roleFilter == null || roleFilter.isBlank()) {
+            return null;
+        }
+        String normalized = roleFilter.trim().toUpperCase();
+        if (!VALID_ROLES.contains(normalized)) {
+            throw new BadRequestException("Invalid role filter: " + roleFilter + ". Allowed values: STUDENT, TEACHER, ADMIN");
+        }
+        return normalized;
+    }
+
+    private UserStatus parseStatusFilter(String statusFilter) {
+        if (statusFilter == null || statusFilter.isBlank()) {
+            return null;
+        }
+        try {
+            return UserStatus.valueOf(statusFilter.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid status filter: " + statusFilter + ". Allowed values: ACTIVE, INACTIVE");
+        }
+    }
+
+    private boolean matchesQuery(UserResponse user, String normalizedQuery) {
+        if (normalizedQuery == null) {
+            return true;
+        }
+        return (user.getFirstName() != null && user.getFirstName().toLowerCase().contains(normalizedQuery))
+                || (user.getLastName() != null && user.getLastName().toLowerCase().contains(normalizedQuery))
+                || (user.getEmail() != null && user.getEmail().toLowerCase().contains(normalizedQuery));
+    }
+
     private UserResponse toUserResponse(User user, String roleName) {
         return UserResponse.builder()
                 .id(user.getId())
@@ -128,8 +360,9 @@ public class AuthService {
                 .lastName(user.getLastName())
                 .email(user.getEmail())
                 .role(roleName)
-                .status(user.getStatus())
+                .status(user.getStatus() != null ? user.getStatus().name() : UserStatus.ACTIVE.name())
                 .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
                 .build();
     }
 }
