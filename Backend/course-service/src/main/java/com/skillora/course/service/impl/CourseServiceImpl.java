@@ -10,7 +10,6 @@ import com.skillora.course.api.exception.ForbiddenOperationException;
 import com.skillora.course.api.exception.ResourceNotFoundException;
 import com.skillora.course.domain.entity.Course;
 import com.skillora.course.domain.enumeration.CourseStatus;
-import com.skillora.course.event.CourseCreatedEvent;
 import com.skillora.course.event.CourseEventPublisher;
 import com.skillora.course.mapper.CourseMapper;
 import com.skillora.course.repository.CourseRepository;
@@ -23,9 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -80,12 +77,6 @@ public class CourseServiceImpl implements CourseService {
         Course course = CourseMapper.toEntity(request, teacherId);
         course.setStatus(CourseStatus.DRAFT);
         Course savedCourse = courseRepository.save(course);
-        courseEventPublisher.publishCourseCreated(new CourseCreatedEvent(
-                UUID.randomUUID().toString(),
-                savedCourse.getId(),
-                savedCourse.getTitle(),
-                savedCourse.getTeacherId(),
-                LocalDateTime.now()));
         return CourseMapper.toResponse(savedCourse);
     }
 
@@ -119,7 +110,9 @@ public class CourseServiceImpl implements CourseService {
             throw new BusinessConflictException("Transition de depublication invalide pour ce cours");
         }
         course.setStatus(CourseStatus.DRAFT);
-        return CourseMapper.toResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        courseEventPublisher.publishCourseUnpublished(saved.getId(), "UNPUBLISHED");
+        return CourseMapper.toResponse(saved);
     }
 
     @Override
@@ -127,6 +120,7 @@ public class CourseServiceImpl implements CourseService {
     public void deleteCourse(Long courseId, Long userId, String role) {
         Course course = findCourse(courseId);
         accessPolicy.requireCanModify(course, userId, role);
+        courseEventPublisher.publishCourseUnpublished(course.getId(), "DELETED");
         courseRepository.delete(course);
     }
 
@@ -137,9 +131,9 @@ public class CourseServiceImpl implements CourseService {
 
     private CourseUpdateRequest withoutStatus(CourseUpdateRequest request) {
         if (request == null) {
-            return new CourseUpdateRequest(null, null, null, null, null, null);
+            return new CourseUpdateRequest(null, null, null, null, null, null, null);
         }
         return new CourseUpdateRequest(request.title(), request.description(), request.category(),
-                request.level(), null, request.price());
+                request.level(), null, request.price(), request.currency());
     }
 }

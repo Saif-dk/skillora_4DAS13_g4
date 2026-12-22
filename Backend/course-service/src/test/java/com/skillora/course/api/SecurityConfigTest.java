@@ -172,11 +172,11 @@ class SecurityConfigTest {
 
     private CourseCreateRequest createRequest() {
         return new CourseCreateRequest("Java", "Description", "IT", "DEBUTANT",
-                CourseStatus.DRAFT, BigDecimal.TEN);
+                CourseStatus.DRAFT, BigDecimal.TEN, "EUR");
     }
 
     private CourseResponse course(Long id) {
         return new CourseResponse(id, "Java", "Description", "IT", "DEBUTANT",
-                CourseStatus.DRAFT, BigDecimal.TEN, 42L, null, null, List.of(), List.of());
+                CourseStatus.DRAFT, BigDecimal.TEN, "EUR", 42L, null, null, List.of(), List.of());
     }
 }

@@ -1,53 +1,40 @@
 package com.skillora.course.event;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillora.course.config.RabbitMQConfig;
+import com.skillora.course.domain.entity.OutboxEvent;
+import com.skillora.course.repository.OutboxEventRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
-import java.time.LocalDateTime;
-
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class CourseEventPublisherTest {
 
     @Mock
-    private RabbitTemplate rabbitTemplate;
+    private OutboxEventRepository outboxEventRepository;
+    @Mock
+    private org.springframework.amqp.rabbit.core.RabbitTemplate rabbitTemplate;
+
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     @Test
-    void publishCourseCreatedSendsEventToExchange() {
-        CourseEventPublisher publisher = new CourseEventPublisher(rabbitTemplate, true);
-        CourseCreatedEvent event = new CourseCreatedEvent(
-                "evt-1",
-                10L,
-                "Java",
-                55L,
-                LocalDateTime.of(2026, 11, 24, 10, 0));
+    void publishCourseUnpublishedQueuesOutboxEvent() {
+        CourseEventPublisher publisher = new CourseEventPublisher(rabbitTemplate, outboxEventRepository, objectMapper, true, "skillora-course-service");
 
-        publisher.publishCourseCreated(event);
+        publisher.publishCourseUnpublished(10L, "UNPUBLISHED");
 
-        verify(rabbitTemplate).convertAndSend(
-                RabbitMQConfig.SKILLORA_EXCHANGE,
-                RabbitMQConfig.COURSE_CREATED_ROUTING_KEY,
-                event);
-    }
-
-    @Test
-    void publishCourseCreatedSkipsEventWhenDisabled() {
-        CourseEventPublisher publisher = new CourseEventPublisher(rabbitTemplate, false);
-        CourseCreatedEvent event = new CourseCreatedEvent(
-                "evt-2",
-                11L,
-                "Angular",
-                55L,
-                LocalDateTime.of(2026, 11, 24, 10, 1));
-
-        publisher.publishCourseCreated(event);
-
-        verifyNoInteractions(rabbitTemplate);
+        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(captor.capture());
+        OutboxEvent saved = captor.getValue();
+        assertThat(saved.getEventType()).isEqualTo("CourseUnpublished");
+        assertThat(saved.getRoutingKey()).isEqualTo(RabbitMQConfig.COURSE_UNPUBLISHED_ROUTING_KEY);
+        assertThat(saved.getPayload()).contains("\"courseId\":10").contains("\"reason\":\"UNPUBLISHED\"");
+        assertThat(saved.getPublishedAt()).isNull();
     }
 }

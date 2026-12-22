@@ -14,6 +14,7 @@ public record CourseUpdateRequest(
         @Size(max = 100) String category,
         @Size(max = 30) String level,
         CourseStatus status,
-        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal price
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal price,
+        @Size(max = 10) String currency
 ) {
 }
