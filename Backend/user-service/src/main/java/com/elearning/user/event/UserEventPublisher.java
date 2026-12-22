@@ -3,6 +3,8 @@ package com.elearning.user.event;
 import com.elearning.user.config.RabbitMQConfig;
 import com.elearning.user.model.User;
 import org.springframework.stereotype.Component;
+import com.elearning.user.event.UserDeletionRequestedData;
+import java.time.Instant;
 
 @Component
 public class UserEventPublisher {
@@ -46,5 +48,16 @@ public class UserEventPublisher {
                 RabbitMQConfig.USER_DELETED_ROUTING_KEY,
                 new UserLifecycleData(user.getId(), user.getEmail(), roleName)
         );
+    }
+
+    public String publishUserDeletionRequested(User user, String roleName,
+                                               String deletionRequestId,
+                                               Instant requestTime) {
+        return outbox.enqueueRequired(
+                "UserDeletionRequested",
+                RabbitMQConfig.USER_DELETION_REQUESTED_ROUTING_KEY,
+                new UserDeletionRequestedData(
+                        user.getId(), roleName, deletionRequestId, requestTime),
+                deletionRequestId);
     }
 }

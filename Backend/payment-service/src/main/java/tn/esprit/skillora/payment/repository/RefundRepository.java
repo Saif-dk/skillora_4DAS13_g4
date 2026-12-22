@@ -12,12 +12,17 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
 
 public interface RefundRepository extends JpaRepository<Refund, Long> {
 
     Page<Refund> findByPayment_Id(Long paymentId, Pageable pageable);
 
     Page<Refund> findByStatus(RefundStatus status, Pageable pageable);
+
+    List<Refund> findByRequestedBy(String requestedBy);
+
+    List<Refund> findByDecidedBy(String decidedBy);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Refund r where r.id = :id")

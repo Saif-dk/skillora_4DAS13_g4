@@ -18,6 +18,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByPaymentIdIn(Collection<Long> paymentIds);
 
+    List<Invoice> findByStudentId(String studentId);
+
     @Query(value = "select nextval('invoice_number_seq')", nativeQuery = true)
     Long nextInvoiceSequence();
 }

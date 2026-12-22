@@ -1,20 +1,23 @@
 package tn.esprit.examen.event;
 
-/**
- * Événement "ExamenPublie" : émis quand un examen passe au statut PUBLIE.
- * Les dates sont des chaînes ISO-8601 pour rester lisibles par tous les consommateurs.
- */
+import java.time.Instant;
+
 public record ExamenPublieEvent(
         String eventId,
         String eventType,
-        String occurredAt,
-        String examenId,
-        String titre,
-        String courseId,
-        String teacherId,
-        String dateExamen,
-        int duree,
-        double noteTotale,
-        int nombreQuestions
+        int eventVersion,
+        Instant occurredAt,
+        String producer,
+        String correlationId,
+        Data data
 ) {
+    public record Data(
+            String examId,
+            String courseId,
+            String classId,
+            String title,
+            Instant startsAt,
+            Instant publishedAt
+    ) {
+    }
 }

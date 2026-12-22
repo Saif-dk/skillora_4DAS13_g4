@@ -32,7 +32,13 @@ public class CourseCommunicationService {
     private final CourseClient courseClient;
 
     public CourseDto verifierCours(String courseId) {
-        Long id = parseId(courseId);
+        final Long id;
+        try {
+            id = Long.valueOf(courseId == null ? "" : courseId.trim());
+        } catch (NumberFormatException e) {
+            throw new BusinessException("courseId invalide (identifiant numérique attendu) : " + courseId);
+        }
+
         CourseDto course;
         try {
             course = courseClient.findById(id);
@@ -63,11 +69,4 @@ public class CourseCommunicationService {
         return course;
     }
 
-    private Long parseId(String courseId) {
-        try {
-            return Long.valueOf(courseId.trim());
-        } catch (NumberFormatException | NullPointerException e) {
-            throw new BusinessException("courseId invalide (identifiant numérique attendu) : " + courseId);
-        }
-    }
 }

@@ -23,10 +23,10 @@ public class EnrollmentExpirationJob {
     private final EnrollmentRepository enrollmentRepository;
     private final OutboxPublisher outboxPublisher;
 
-    @Value("")
+    @Value("${skillora.enrollment.pending-payment-ttl-minutes:30}")
     private long ttlMinutes;
 
-    @Scheduled(fixedDelayString = "")
+    @Scheduled(fixedDelayString = "${skillora.enrollment.expiration-delay-ms:60000}")
     @Transactional
     public void expirePendingPayments() {
         LocalDateTime cutoff = LocalDateTime.now().minusMinutes(ttlMinutes);

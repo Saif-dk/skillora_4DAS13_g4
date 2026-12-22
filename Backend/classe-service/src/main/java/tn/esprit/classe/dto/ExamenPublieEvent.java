@@ -12,13 +12,22 @@ import lombok.NoArgsConstructor;
 public class ExamenPublieEvent {
     private String eventId;
     private String eventType;
+    private Integer eventVersion;
     private String occurredAt;
-    private String examenId;
-    private String titre;
-    private String courseId;
-    private String teacherId;
-    private String dateExamen;
-    private int duree;
-    private double noteTotale;
-    private int nombreQuestions;
+    private String producer;
+    private String correlationId;
+    private ExamData data;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExamData {
+        private String examId;
+        private String courseId;
+        private String classId;
+        private String title;
+        private String startsAt;
+        private String publishedAt;
+    }
 }

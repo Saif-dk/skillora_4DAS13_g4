@@ -23,6 +23,9 @@ public class PaymentMessagingConfig {
     public static final String ACTIVATION_FAILED_QUEUE = "payment.enrollment.activation_failed";
     public static final String ACTIVATION_FAILED_DLQ = ACTIVATION_FAILED_QUEUE + ".dlq";
     public static final String ACTIVATION_FAILED_ROUTING_KEY = "enrollment.activation_failed";
+    public static final String USER_DELETION_QUEUE = "payment.user.deletion_requested";
+    public static final String USER_DELETION_DLQ = USER_DELETION_QUEUE + ".dlq";
+    public static final String USER_DELETION_ROUTING_KEY = "user.deletion_requested";
 
     @Bean
     TopicExchange paymentEventsExchange() {
@@ -63,6 +66,33 @@ public class PaymentMessagingConfig {
         return BindingBuilder.bind(activationFailedDeadLetterQueue)
                 .to(paymentDeadLetterExchange)
                 .with(ACTIVATION_FAILED_DLQ);
+    }
+
+    @Bean
+    Queue userDeletionRequestedQueue() {
+        return QueueBuilder.durable(USER_DELETION_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(USER_DELETION_DLQ)
+                .build();
+    }
+
+    @Bean
+    Queue userDeletionRequestedDeadLetterQueue() {
+        return QueueBuilder.durable(USER_DELETION_DLQ).build();
+    }
+
+    @Bean
+    Binding userDeletionRequestedBinding(
+            @Qualifier("userDeletionRequestedQueue") Queue queue,
+            @Qualifier("paymentEventsExchange") TopicExchange exchange) {
+        return BindingBuilder.bind(queue).to(exchange).with(USER_DELETION_ROUTING_KEY);
+    }
+
+    @Bean
+    Binding userDeletionRequestedDeadLetterBinding(
+            @Qualifier("userDeletionRequestedDeadLetterQueue") Queue dlq,
+            @Qualifier("paymentDeadLetterExchange") TopicExchange exchange) {
+        return BindingBuilder.bind(dlq).to(exchange).with(USER_DELETION_DLQ);
     }
 
     @Bean

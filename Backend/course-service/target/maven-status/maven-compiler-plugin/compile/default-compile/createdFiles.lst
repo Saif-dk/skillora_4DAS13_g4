@@ -2,6 +2,7 @@ com\skillora\course\security\SecurityConfig.class
 com\skillora\course\api\dto\LessonCreateRequest.class
 com\skillora\course\api\controller\internal\CourseInternalController.class
 com\skillora\course\api\exception\BusinessConflictException.class
+com\skillora\course\service\UserDeletionLifecycleService.class
 com\skillora\course\security\AuthenticatedUser.class
 com\skillora\course\service\CourseAccessPolicy.class
 com\skillora\course\domain\entity\Lesson.class
@@ -25,11 +26,13 @@ com\skillora\course\CourseServiceApplication.class
 com\skillora\course\config\OpenApiConfig.class
 com\skillora\course\repository\OutboxEventRepository.class
 com\skillora\course\event\EventEnvelope.class
+com\skillora\course\event\UserDeletionRequestedEvent.class
 com\skillora\course\api\exception\ForbiddenOperationException.class
 com\skillora\course\repository\ResourceRepository.class
 com\skillora\course\event\CourseUnpublishedEvent.class
 com\skillora\course\mapper\ResourceMapper.class
 com\skillora\course\domain\entity\ProcessedEvent.class
+com\skillora\course\event\UserDeletionRequestedEvent$Data.class
 com\skillora\course\service\impl\ResourceServiceImpl.class
 com\skillora\course\api\dto\CourseCreateRequest.class
 com\skillora\course\repository\CourseRepository.class
@@ -41,6 +44,7 @@ com\skillora\course\mapper\CourseMapper.class
 com\skillora\course\repository\LessonRepository.class
 com\skillora\course\api\controller\LessonController.class
 com\skillora\course\security\JwtAuthenticationFilter.class
+com\skillora\course\event\UserDeletionRequestedListener.class
 com\skillora\course\api\controller\ResourceController.class
 com\skillora\course\domain\entity\OutboxEvent.class
 com\skillora\course\security\JwtService.class

@@ -1,6 +1,7 @@
 package com.elearning.user.controller;
 
 import com.elearning.user.dto.ChangePasswordRequest;
+import com.elearning.user.dto.DeletionResponse;
 import com.elearning.user.dto.MessageResponse;
 import com.elearning.user.dto.UpdateProfileRequest;
 import com.elearning.user.dto.UserResponse;
@@ -120,17 +121,16 @@ public class UserController {
 
     @DeleteMapping("/me")
     @Operation(
-            summary = "Supprimer son propre compte",
-            description = "Supprime définitivement le compte de l'utilisateur authentifié (interdit pour les comptes ADMIN)."
+            summary = "Demander la suppression asynchrone de son propre compte",
+            description = "Passe immédiatement le compte en DELETION_PENDING et lance le nettoyage inter-services. Interdit pour les comptes ADMIN."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Compte supprimé avec succès"),
+            @ApiResponse(responseCode = "202", description = "Demande de suppression acceptée"),
             @ApiResponse(responseCode = "401", description = "Token JWT manquant ou invalide"),
             @ApiResponse(responseCode = "403", description = "Interdit pour un compte ADMIN ou compte désactivé")
     })
-    public ResponseEntity<Void> deleteMe(Authentication authentication) {
+    public ResponseEntity<DeletionResponse> deleteMe(Authentication authentication) {
         String userId = (String) authentication.getPrincipal();
-        authService.deleteOwnAccount(userId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.accepted().body(authService.deleteOwnAccount(userId));
     }
 }

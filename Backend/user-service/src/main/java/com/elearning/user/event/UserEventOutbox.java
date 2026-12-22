@@ -79,4 +79,46 @@ public class UserEventOutbox {
             return null;
         }
     }
+
+    public String enqueueRequired(String eventType, String routingKey, Object data) {
+        return enqueueRequired(eventType, routingKey, data, null);
+    }
+
+    public String enqueueRequired(String eventType, String routingKey, Object data, String resourceId) {
+        if (!enabled) {
+            throw new IllegalStateException("Event publication is disabled; deletion cannot be requested");
+        }
+        String eventId = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        UserEventEnvelope<Object> envelope = new UserEventEnvelope<>(
+                eventId,
+                eventType,
+                EVENT_VERSION,
+                now,
+                PRODUCER,
+                CorrelationIdFilter.currentOrNew(),
+                data
+        );
+        try {
+            String payload = objectMapper.writeValueAsString(envelope);
+            OutboxEvent event = OutboxEvent.builder()
+                    .id(eventId)
+                    .eventType(eventType)
+                    .routingKey(routingKey)
+                    .payload(payload)
+                    .correlationId(CorrelationIdFilter.currentOrNew())
+                    .resourceId(resourceId)
+                    .status(OutboxStatus.PENDING)
+                    .createdAt(now)
+                    .nextAttemptAt(now)
+                    .attempts(0)
+                    .build();
+            outboxEventRepository.save(event);
+            return eventId;
+        } catch (Exception ex) {
+            log.error("Failed to persist required deletion outbox event eventType={} eventId={}",
+                    eventType, eventId, ex);
+            throw new IllegalStateException("Could not persist account deletion request", ex);
+        }
+    }
 }

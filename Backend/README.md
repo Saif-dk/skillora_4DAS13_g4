@@ -35,6 +35,9 @@ For Payment's request examples, exact inter-service contracts, event envelope,
 configuration, and outstanding dependencies, see
 [`PAYMENT_COMMUNICATIONS_README.md`](./PAYMENT_COMMUNICATIONS_README.md) and
 [`payment-service/README.md`](./payment-service/README.md).
+For the full presentation-to-code communications audit, build matrix, and
+remaining P0/P1 work, see
+[`COMMUNICATIONS_AUDIT_REPORT.md`](./COMMUNICATIONS_AUDIT_REPORT.md).
 
 ## Local dependencies
 

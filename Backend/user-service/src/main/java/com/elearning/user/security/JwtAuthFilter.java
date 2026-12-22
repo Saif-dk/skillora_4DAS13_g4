@@ -93,7 +93,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     SecurityContextHolder.clearContext();
                 } else {
                     User user = userOpt.get();
-                    if (user.getStatus() == UserStatus.INACTIVE) {
+                    if (user.getStatus() == UserStatus.INACTIVE
+                            || user.getStatus() == UserStatus.DELETION_PENDING) {
                         writeErrorResponse(response, HttpStatus.FORBIDDEN,
                                 "Compte désactivé, contactez l'administrateur", request.getRequestURI());
                         return;

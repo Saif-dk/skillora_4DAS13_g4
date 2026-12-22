@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.skillora.course.api.CourseControllerTest
 -------------------------------------------------------------------------------
-Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.48 s -- in com.skillora.course.api.CourseControllerTest
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 20.85 s -- in com.skillora.course.api.CourseControllerTest

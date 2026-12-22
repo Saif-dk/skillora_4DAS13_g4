@@ -27,7 +27,7 @@ public class OutboxRelay {
     private final OutboxEventRepository outboxEventRepository;
     private final RabbitTemplate rabbitTemplate;
 
-    @Scheduled(fixedDelayString = "")
+    @Scheduled(fixedDelayString = "${skillora.outbox.relay-delay-ms:1500}")
     @Transactional
     public void publishPending() {
         List<OutboxEvent> batch = outboxEventRepository.findTop50ByPublishedAtIsNullOrderByCreatedAtAsc();

@@ -2,5 +2,6 @@ package com.elearning.user.model;
 
 public enum UserStatus {
     ACTIVE,
-    INACTIVE
+    INACTIVE,
+    DELETION_PENDING
 }

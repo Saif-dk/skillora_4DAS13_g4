@@ -166,8 +166,13 @@ class UserEventPublisherTest {
         authService.adminUpdateUser("u-2", new AdminUpdateUserRequest("C", "D", "TEACHER"));
         verify(publisher, never()).publishUserRegistered(any(), any());
         verify(publisher, never()).publishUserDeleted(any(), any());
+        verify(publisher, never()).publishUserDeletionRequested(any(), any(), any(), any());
 
         authService.adminDeleteUser("u-2", "admin-1");
-        verify(publisher).publishUserDeleted(activeUser, "TEACHER");
+        verify(publisher).publishUserDeletionRequested(
+                eq(activeUser),
+                eq("TEACHER"),
+                any(),
+                any());
     }
 }

@@ -14,8 +14,12 @@ public class ExamenPublieListener {
 
     @RabbitListener(queues = ExamenEventsConfig.EXAMEN_PUBLIE_QUEUE)
     public void onExamenPublie(ExamenPublieEvent event) {
-        log.info("=== NOUVEL EXAMEN PUBLIE === {} (cours {}, {} min, {} questions) eventId={}",
-                event.getTitre(), event.getCourseId(), event.getDuree(),
-                event.getNombreQuestions(), event.getEventId());
+        if (event == null || event.getEventId() == null || event.getData() == null) {
+            log.warn("Ignored malformed ExamPublished event");
+            return;
+        }
+        log.info("ExamPublished examId={} courseId={} title={} eventId={} correlationId={}",
+                event.getData().getExamId(), event.getData().getCourseId(),
+                event.getData().getTitle(), event.getEventId(), event.getCorrelationId());
     }
 }

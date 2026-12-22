@@ -9,6 +9,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 @Data
 @Builder
@@ -31,6 +33,15 @@ public class User {
     private String roleId;
 
     private UserStatus status;
+
+    private String deletionRequestId;
+
+    private Instant deletionRequestedAt;
+
+    @Builder.Default
+    private Set<String> deletionCompletedServices = new HashSet<>();
+
+    private Instant deletionFinalizedAt;
 
     private Instant createdAt;
     private Instant updatedAt;

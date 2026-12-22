@@ -4,6 +4,7 @@ import com.elearning.user.config.ServiceClientProperties;
 import com.elearning.user.dto.AdminUpdateUserRequest;
 import com.elearning.user.dto.AuthResponse;
 import com.elearning.user.dto.ChangePasswordRequest;
+import com.elearning.user.dto.DeletionResponse;
 import com.elearning.user.dto.LoginRequest;
 import com.elearning.user.dto.MessageResponse;
 import com.elearning.user.dto.RegisterRequest;
@@ -103,7 +104,8 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
-        if (user.getStatus() == UserStatus.INACTIVE) {
+        if (user.getStatus() == UserStatus.INACTIVE
+                || user.getStatus() == UserStatus.DELETION_PENDING) {
             throw new ForbiddenOperationException("Compte désactivé, contactez l'administrateur");
         }
 
@@ -169,7 +171,7 @@ public class AuthService {
         return new MessageResponse("Mot de passe modifié avec succès");
     }
 
-    public void deleteOwnAccount(String userId) {
+    public DeletionResponse deleteOwnAccount(String userId) {
         User user = findUserOrThrow(userId);
         String roleName = resolveUserRoleName(user);
 
@@ -177,12 +179,31 @@ public class AuthService {
             throw new ForbiddenOperationException("Un administrateur ne peut pas supprimer son propre compte");
         }
 
-        userRepository.delete(user);
-        try {
-            userEventPublisher.publishUserDeleted(user, roleName);
-        } catch (Exception ignored) {
-            // Account deletion must succeed even if event enqueue throws unexpectedly
+        if (user.getStatus() == UserStatus.DELETION_PENDING
+                && user.getDeletionRequestId() != null) {
+            return new DeletionResponse(
+                    user.getDeletionRequestId(),
+                    user.getId(),
+                    UserStatus.DELETION_PENDING,
+                    "Account deletion is already pending");
         }
+
+        Instant requestTime = Instant.now();
+        String deletionRequestId = java.util.UUID.randomUUID().toString();
+        user.setStatus(UserStatus.DELETION_PENDING);
+        user.setDeletionRequestId(deletionRequestId);
+        user.setDeletionRequestedAt(requestTime);
+        user.setUpdatedAt(requestTime);
+        User pending = userRepository.save(user);
+
+        userEventPublisher.publishUserDeletionRequested(
+                pending, roleName, deletionRequestId, requestTime);
+
+        return new DeletionResponse(
+                deletionRequestId,
+                pending.getId(),
+                UserStatus.DELETION_PENDING,
+                "Account deletion request accepted");
     }
 
     public List<UserResponse> getAllUsers(String roleFilter, String statusFilter, String query) {
@@ -266,7 +287,7 @@ public class AuthService {
         return toUserResponse(saved, roleName);
     }
 
-    public void adminDeleteUser(String id, String currentAdminId) {
+    public DeletionResponse adminDeleteUser(String id, String currentAdminId) {
         User user = findUserOrThrow(id);
 
         if (id.equals(currentAdminId)) {
@@ -278,12 +299,31 @@ public class AuthService {
             throw new BadRequestException("Impossible de supprimer un compte ADMIN");
         }
 
-        userRepository.delete(user);
-        try {
-            userEventPublisher.publishUserDeleted(user, roleName);
-        } catch (Exception ignored) {
-            // Deletion must succeed even if event enqueue throws unexpectedly
+        if (user.getStatus() == UserStatus.DELETION_PENDING
+                && user.getDeletionRequestId() != null) {
+            return new DeletionResponse(
+                    user.getDeletionRequestId(),
+                    user.getId(),
+                    UserStatus.DELETION_PENDING,
+                    "Account deletion is already pending");
         }
+
+        Instant requestTime = Instant.now();
+        String deletionRequestId = java.util.UUID.randomUUID().toString();
+        user.setStatus(UserStatus.DELETION_PENDING);
+        user.setDeletionRequestId(deletionRequestId);
+        user.setDeletionRequestedAt(requestTime);
+        user.setUpdatedAt(requestTime);
+        User pending = userRepository.save(user);
+
+        userEventPublisher.publishUserDeletionRequested(
+                pending, roleName, deletionRequestId, requestTime);
+
+        return new DeletionResponse(
+                deletionRequestId,
+                pending.getId(),
+                UserStatus.DELETION_PENDING,
+                "Account deletion request accepted");
     }
 
     private User findUserOrThrow(String userId) {

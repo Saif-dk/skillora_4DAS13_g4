@@ -20,6 +20,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long>, JpaSpec
 
     Page<Payment> findByStudentId(String studentId, Pageable pageable);
 
+    List<Payment> findByStudentId(String studentId);
+
     List<Payment> findByStatusAndCreatedAtBefore(PaymentStatus status, Instant createdAt);
 
     boolean existsByStudentIdAndCourseIdAndStatusIn(String studentId, String courseId,

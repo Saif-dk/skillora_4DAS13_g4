@@ -1,6 +1,7 @@
 package com.elearning.user.controller;
 
 import com.elearning.user.dto.AdminUpdateUserRequest;
+import com.elearning.user.dto.DeletionResponse;
 import com.elearning.user.dto.UserResponse;
 import com.elearning.user.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -153,22 +154,21 @@ public class AdminUserController {
 
     @DeleteMapping("/users/{id}")
     @Operation(
-            summary = "Supprimer un compte utilisateur",
-            description = "Supprime définitivement un compte utilisateur. Un administrateur ne peut pas supprimer son propre compte ni un autre compte ADMIN."
+            summary = "Demander la suppression asynchrone d'un compte utilisateur",
+            description = "Passe le compte en DELETION_PENDING. Un administrateur ne peut pas supprimer son propre compte ni un autre compte ADMIN."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Utilisateur supprimé avec succès"),
+            @ApiResponse(responseCode = "202", description = "Demande de suppression acceptée"),
             @ApiResponse(responseCode = "400", description = "Auto-suppression ou suppression d'un ADMIN interdite"),
             @ApiResponse(responseCode = "401", description = "Token JWT manquant ou invalide"),
             @ApiResponse(responseCode = "403", description = "Accès refusé : rôle ADMIN requis"),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable")
     })
-    public ResponseEntity<Void> deleteUser(
+    public ResponseEntity<DeletionResponse> deleteUser(
             @Parameter(description = "Identifiant MongoDB de l'utilisateur (24 caractères hexadécimaux)", example = "64f1a2b3c4d5e6f7a8b9c0d1")
             @PathVariable String id,
             Authentication authentication) {
         String currentAdminId = (String) authentication.getPrincipal();
-        authService.adminDeleteUser(id, currentAdminId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.accepted().body(authService.adminDeleteUser(id, currentAdminId));
     }
 }

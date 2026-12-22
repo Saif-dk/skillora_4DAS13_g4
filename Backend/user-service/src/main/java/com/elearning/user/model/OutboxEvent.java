@@ -25,6 +25,7 @@ public class OutboxEvent {
     private String routingKey;
     private String payload; // raw JSON string
     private String correlationId;
+    private String resourceId;
     private OutboxStatus status;
     private Instant createdAt;
     private Instant publishedAt;

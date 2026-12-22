@@ -32,12 +32,16 @@ public class RabbitMQConfig {
     public static final String USER_ACTIVATED_ROUTING_KEY = "user.activated";
     public static final String USER_DEACTIVATED_ROUTING_KEY = "user.deactivated";
     public static final String USER_DELETED_ROUTING_KEY = "user.deleted";
+    public static final String USER_DELETION_REQUESTED_ROUTING_KEY = "user.deletion_requested";
+    public static final String USER_DELETION_COMPLETED_ROUTING_KEY = "user.deletion.completed";
 
     // Incoming queues & DLQs
     public static final String COMPLAINT_EVENTS_QUEUE = "user-service.complaint-events";
     public static final String COMPLAINT_EVENTS_DLQ = COMPLAINT_EVENTS_QUEUE + ".dlq";
     public static final String NOTIFICATIONS_QUEUE = "user-service.notifications";
     public static final String NOTIFICATIONS_DLQ = NOTIFICATIONS_QUEUE + ".dlq";
+    public static final String USER_DELETION_COMPLETIONS_QUEUE = "user-service.user-deletion-completions";
+    public static final String USER_DELETION_COMPLETIONS_DLQ = USER_DELETION_COMPLETIONS_QUEUE + ".dlq";
 
     @Bean
     public TopicExchange skilloraEventsExchange() {
@@ -130,6 +134,33 @@ public class RabbitMQConfig {
             @Qualifier("notificationsDlq") Queue dlq,
             @Qualifier("skilloraDlxExchange") TopicExchange dlx) {
         return BindingBuilder.bind(dlq).to(dlx).with(NOTIFICATIONS_DLQ);
+    }
+
+    @Bean
+    public Queue userDeletionCompletionsQueue() {
+        return QueueBuilder.durable(USER_DELETION_COMPLETIONS_QUEUE)
+                .deadLetterExchange(SKILLORA_DLX)
+                .deadLetterRoutingKey(USER_DELETION_COMPLETIONS_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue userDeletionCompletionsDlq() {
+        return QueueBuilder.durable(USER_DELETION_COMPLETIONS_DLQ).build();
+    }
+
+    @Bean
+    public Binding userDeletionCompletionsBinding(
+            @Qualifier("userDeletionCompletionsQueue") Queue queue,
+            @Qualifier("skilloraEventsExchange") TopicExchange exchange) {
+        return BindingBuilder.bind(queue).to(exchange).with(USER_DELETION_COMPLETED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding userDeletionCompletionsDlqBinding(
+            @Qualifier("userDeletionCompletionsDlq") Queue dlq,
+            @Qualifier("skilloraDlxExchange") TopicExchange dlx) {
+        return BindingBuilder.bind(dlq).to(dlx).with(USER_DELETION_COMPLETIONS_DLQ);
     }
 
     @Bean

@@ -1,6 +1,7 @@
 com\skillora\course\event\CourseEventPublisherTest.class
 com\skillora\course\GlobalExceptionHandlerTest.class
 com\skillora\course\service\CourseServiceImplTest.class
+com\skillora\course\service\UserDeletionLifecycleServiceTest.class
 com\skillora\course\api\TestJwtSupport.class
 com\skillora\course\CourseServiceApplicationTests.class
 com\skillora\course\service\LessonServiceImplTest.class

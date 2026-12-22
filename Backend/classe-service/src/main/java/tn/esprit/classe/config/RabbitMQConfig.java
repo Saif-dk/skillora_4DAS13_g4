@@ -23,6 +23,8 @@ public class RabbitMQConfig {
     public static final String RK_PAYMENT_FAILED = "payment.failed";
     public static final String RK_PAYMENT_REFUNDED = "payment.refunded";
     public static final String RK_COURSE_UNPUBLISHED = "course.unpublished";
+    public static final String RK_USER_DELETION_REQUESTED = "user.deletion_requested";
+    public static final String RK_USER_DELETION_COMPLETED = "user.deletion.completed";
     public static final String RK_ENROLLMENT_ACTIVATED = "enrollment.activated";
     public static final String RK_ENROLLMENT_CANCELLED = "enrollment.cancelled";
     public static final String RK_ENROLLMENT_ACTIVATION_FAILED = "enrollment.activation_failed";
@@ -31,6 +33,7 @@ public class RabbitMQConfig {
     public static final String Q_PAYMENT_FAILED = "classroom.payment.failed";
     public static final String Q_PAYMENT_REFUNDED = "classroom.payment.refunded";
     public static final String Q_COURSE_UNPUBLISHED = "classroom.course.unpublished";
+    public static final String Q_USER_DELETION_REQUESTED = "classroom.user.deletion_requested";
 
     @Bean
     TopicExchange skilloraEventsExchange() {
@@ -48,25 +51,29 @@ public class RabbitMQConfig {
         Queue qFailed = durableWithDlq(Q_PAYMENT_FAILED);
         Queue qRefunded = durableWithDlq(Q_PAYMENT_REFUNDED);
         Queue qCourse = durableWithDlq(Q_COURSE_UNPUBLISHED);
+        Queue qUserDeletion = durableWithDlq(Q_USER_DELETION_REQUESTED);
 
         Queue dlqSucceeded = QueueBuilder.durable(Q_PAYMENT_SUCCEEDED + ".dlq").build();
         Queue dlqFailed = QueueBuilder.durable(Q_PAYMENT_FAILED + ".dlq").build();
         Queue dlqRefunded = QueueBuilder.durable(Q_PAYMENT_REFUNDED + ".dlq").build();
         Queue dlqCourse = QueueBuilder.durable(Q_COURSE_UNPUBLISHED + ".dlq").build();
+        Queue dlqUserDeletion = QueueBuilder.durable(Q_USER_DELETION_REQUESTED + ".dlq").build();
 
         TopicExchange ex = skilloraEventsExchange();
         TopicExchange dlx = skilloraDlx();
         return new Declarables(
-                qSucceeded, qFailed, qRefunded, qCourse,
-                dlqSucceeded, dlqFailed, dlqRefunded, dlqCourse,
+                qSucceeded, qFailed, qRefunded, qCourse, qUserDeletion,
+                dlqSucceeded, dlqFailed, dlqRefunded, dlqCourse, dlqUserDeletion,
                 BindingBuilder.bind(qSucceeded).to(ex).with(RK_PAYMENT_SUCCEEDED),
                 BindingBuilder.bind(qFailed).to(ex).with(RK_PAYMENT_FAILED),
                 BindingBuilder.bind(qRefunded).to(ex).with(RK_PAYMENT_REFUNDED),
                 BindingBuilder.bind(qCourse).to(ex).with(RK_COURSE_UNPUBLISHED),
+                BindingBuilder.bind(qUserDeletion).to(ex).with(RK_USER_DELETION_REQUESTED),
                 BindingBuilder.bind(dlqSucceeded).to(dlx).with(Q_PAYMENT_SUCCEEDED),
                 BindingBuilder.bind(dlqFailed).to(dlx).with(Q_PAYMENT_FAILED),
                 BindingBuilder.bind(dlqRefunded).to(dlx).with(Q_PAYMENT_REFUNDED),
-                BindingBuilder.bind(dlqCourse).to(dlx).with(Q_COURSE_UNPUBLISHED)
+                BindingBuilder.bind(dlqCourse).to(dlx).with(Q_COURSE_UNPUBLISHED),
+                BindingBuilder.bind(dlqUserDeletion).to(dlx).with(Q_USER_DELETION_REQUESTED)
         );
     }
 
