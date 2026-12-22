@@ -20,6 +20,7 @@ import tn.esprit.classe.repository.ProcessedEventRepository;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,8 @@ public class UserDeletionLifecycleService {
     public void handleDeletionRequested(UserDeletionRequestedEvent event) {
         validate(event);
         if (processedEventRepository.existsByEventIdAndConsumer(event.eventId(), CONSUMER)) {
-            enqueueCompletion(event);
+            // The processed marker and completion outbox row are committed in the same
+            // relational transaction. Do not reinsert the deterministic outbox primary key.
             return;
         }
 
@@ -90,23 +92,26 @@ public class UserDeletionLifecycleService {
     }
 
     private void enqueueCompletion(UserDeletionRequestedEvent event) {
+        String completionEventId = UUID.nameUUIDFromBytes(
+                ("classroom:" + event.data().deletionRequestId()).getBytes(StandardCharsets.UTF_8)).toString();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("userId", event.data().userId());
         data.put("deletionRequestId", event.data().deletionRequestId());
         data.put("serviceName", "classroom");
+
         EventEnvelope envelope = new EventEnvelope();
-        envelope.setEventId(UUID.nameUUIDFromBytes(
-                ("classroom:" + event.data().deletionRequestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+        envelope.setEventId(completionEventId);
         envelope.setEventType("UserDeletionCompleted");
         envelope.setEventVersion(1);
         envelope.setOccurredAt(Instant.now().toString());
         envelope.setProducer("skillora-classroom-service");
         envelope.setCorrelationId(event.correlationId());
         envelope.setData(data);
+
         try {
             String payload = objectMapper.writeValueAsString(envelope);
             OutboxEvent outbox = new OutboxEvent();
-            outbox.setId(envelope.getEventId());
+            outbox.setId(completionEventId);
             outbox.setEventType("UserDeletionCompleted");
             outbox.setRoutingKey("user.deletion.completed");
             outbox.setPayload(payload);

@@ -6,14 +6,11 @@ import tn.esprit.skillora.payment.domain.Invoice;
 import tn.esprit.skillora.payment.domain.Payment;
 import tn.esprit.skillora.payment.domain.PaymentStatus;
 import tn.esprit.skillora.payment.domain.Refund;
-import tn.esprit.skillora.payment.messaging.PaymentEventData;
 import tn.esprit.skillora.payment.messaging.UserDeletionRequestedEvent;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import tn.esprit.skillora.payment.repository.ProcessedEventRepository;
 import tn.esprit.skillora.payment.repository.RefundRepository;
-
-import java.util.List;
 
 @Service
 public class UserDeletionLifecycleService {
@@ -42,7 +39,8 @@ public class UserDeletionLifecycleService {
     public void handleDeletionRequested(UserDeletionRequestedEvent event) {
         validate(event);
         if (processedEvents.insertIfAbsent(event.eventId(), CONSUMER) == 0) {
-            enqueueCompletion(event);
+            // The processed-event insert and completion outbox insert participate in the
+            // same SQL transaction. A committed marker therefore already has its outbox row.
             return;
         }
 

@@ -46,18 +46,8 @@ public class UserEventOutbox {
         String eventId = UUID.randomUUID().toString();
         Instant now = Instant.now();
         UserEventEnvelope<Object> envelope = new UserEventEnvelope<>(
-                eventId,
-                eventType,
-                EVENT_VERSION,
-                now,
-                PRODUCER,
-                correlationId,
-                data
-        );
-
+                eventId, eventType, EVENT_VERSION, now, PRODUCER, correlationId, data);
         try {
-            // MongoDB standalone (no replica set): written immediately after business persistence.
-            // No @Transactional is used here so standalone MongoDB continues to work reliably.
             String payload = objectMapper.writeValueAsString(envelope);
             OutboxEvent event = OutboxEvent.builder()
                     .id(eventId)
@@ -71,7 +61,8 @@ public class UserEventOutbox {
                     .attempts(0)
                     .build();
             outboxEventRepository.save(event);
-            log.info("Enqueued outbox event eventType={} eventId={} correlationId={}", eventType, eventId, correlationId);
+            log.info("Enqueued outbox event eventType={} eventId={} correlationId={}",
+                    eventType, eventId, correlationId);
             return eventId;
         } catch (Exception ex) {
             log.error("Failed to enqueue outbox event eventType={} eventId={}: {}",
@@ -88,17 +79,13 @@ public class UserEventOutbox {
         if (!enabled) {
             throw new IllegalStateException("Event publication is disabled; deletion cannot be requested");
         }
+
         String eventId = UUID.randomUUID().toString();
         Instant now = Instant.now();
+        // Resolve once so the envelope and the persisted outbox row share exactly the same ID.
+        String correlationId = CorrelationIdFilter.currentOrNew();
         UserEventEnvelope<Object> envelope = new UserEventEnvelope<>(
-                eventId,
-                eventType,
-                EVENT_VERSION,
-                now,
-                PRODUCER,
-                CorrelationIdFilter.currentOrNew(),
-                data
-        );
+                eventId, eventType, EVENT_VERSION, now, PRODUCER, correlationId, data);
         try {
             String payload = objectMapper.writeValueAsString(envelope);
             OutboxEvent event = OutboxEvent.builder()
@@ -106,7 +93,7 @@ public class UserEventOutbox {
                     .eventType(eventType)
                     .routingKey(routingKey)
                     .payload(payload)
-                    .correlationId(CorrelationIdFilter.currentOrNew())
+                    .correlationId(correlationId)
                     .resourceId(resourceId)
                     .status(OutboxStatus.PENDING)
                     .createdAt(now)

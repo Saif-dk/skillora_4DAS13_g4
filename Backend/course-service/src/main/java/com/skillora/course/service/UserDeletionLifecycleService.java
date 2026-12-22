@@ -15,8 +15,9 @@ import com.skillora.course.security.JwtService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,9 @@ public class UserDeletionLifecycleService {
     public void handleDeletionRequested(UserDeletionRequestedEvent event) {
         validate(event);
         if (processedEventRepository.existsByEventId(event.eventId())) {
-            enqueueCompletion(event);
+            // The processed marker and completion outbox row are committed in the same
+            // relational transaction. Recreating the deterministic event ID here would
+            // violate the outbox unique constraint; the existing row is the retry source.
             return;
         }
 
@@ -80,14 +83,16 @@ public class UserDeletionLifecycleService {
     }
 
     private void enqueueCompletion(UserDeletionRequestedEvent event) {
+        String completionEventId = UUID.nameUUIDFromBytes(
+                ("course:" + event.data().deletionRequestId()).getBytes(StandardCharsets.UTF_8)).toString();
+
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("userId", event.data().userId());
         data.put("deletionRequestId", event.data().deletionRequestId());
         data.put("serviceName", "course");
 
         Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("eventId", UUID.nameUUIDFromBytes(
-                ("course:" + event.data().deletionRequestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+        envelope.put("eventId", completionEventId);
         envelope.put("eventType", "UserDeletionCompleted");
         envelope.put("eventVersion", 1);
         envelope.put("occurredAt", Instant.now().toString());
@@ -96,7 +101,7 @@ public class UserDeletionLifecycleService {
         envelope.put("data", data);
         try {
             OutboxEvent outbox = new OutboxEvent();
-            outbox.setEventId((String) envelope.get("eventId"));
+            outbox.setEventId(completionEventId);
             outbox.setEventType("UserDeletionCompleted");
             outbox.setRoutingKey(RabbitMQConfig.USER_DELETION_COMPLETED_ROUTING_KEY);
             outbox.setPayload(objectMapper.writeValueAsString(envelope));

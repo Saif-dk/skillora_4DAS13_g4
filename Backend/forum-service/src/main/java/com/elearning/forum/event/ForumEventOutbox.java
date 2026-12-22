@@ -46,17 +46,8 @@ public class ForumEventOutbox {
         String eventId = UUID.randomUUID().toString();
         Instant now = Instant.now();
         ForumEventEnvelope<Object> envelope = new ForumEventEnvelope<>(
-                eventId,
-                eventType,
-                EVENT_VERSION,
-                now,
-                PRODUCER,
-                correlationId,
-                data
-        );
-
+                eventId, eventType, EVENT_VERSION, now, PRODUCER, correlationId, data);
         try {
-            // MongoDB standalone (no replica set): written immediately after business persistence.
             String payload = objectMapper.writeValueAsString(envelope);
             OutboxEvent event = OutboxEvent.builder()
                     .id(eventId)
@@ -78,5 +69,18 @@ public class ForumEventOutbox {
                     eventType, eventId, ex.getClass().getSimpleName());
             return null;
         }
+    }
+
+    /**
+     * Use for lifecycle events whose durable outbox record is required before the
+     * RabbitMQ listener can acknowledge the source event.
+     */
+    public String enqueueRequired(String eventType, String routingKey, Object data, String correlationId) {
+        String eventId = enqueue(eventType, routingKey, data, correlationId);
+        if (eventId == null) {
+            throw new IllegalStateException(
+                    "Could not persist required forum outbox event: " + eventType);
+        }
+        return eventId;
     }
 }

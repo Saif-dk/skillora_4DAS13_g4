@@ -28,6 +28,8 @@ public class UserDeletionLifecycleService {
     public void handleDeletionRequested(UserDeletionRequestedEvent event) {
         validate(event);
         if (processedEventRepository.findByEventIdAndConsumer(event.eventId(), CONSUMER).isPresent()) {
+            // The first attempt may have persisted the processed marker but failed to save
+            // its completion outbox row. enqueueRequired deliberately retries that write.
             enqueueCompletion(event);
             return;
         }
@@ -76,7 +78,7 @@ public class UserDeletionLifecycleService {
     }
 
     private void enqueueCompletion(UserDeletionRequestedEvent event) {
-        eventOutbox.enqueue(
+        eventOutbox.enqueueRequired(
                 "UserDeletionCompleted",
                 "user.deletion.completed",
                 Map.of(

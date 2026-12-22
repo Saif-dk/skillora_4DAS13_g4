@@ -1,3 +1,4 @@
+
 package com.elearning.user.event;
 
 import com.elearning.user.model.ProcessedEvent;
@@ -10,7 +11,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Set;
 
 @Service
@@ -18,13 +18,22 @@ import java.util.Set;
 public class UserDeletionCompletionService {
 
     public static final String CONSUMER = "user-service";
+
     public static final Set<String> REQUIRED_SERVICES = Set.of(
-            "assessment", "classroom", "course", "payment", "forum", "complaint");
+            "assessment",
+            "classroom",
+            "course",
+            "payment",
+            "forum",
+            "complaint"
+    );
 
     private final UserRepository userRepository;
     private final ProcessedEventRepository processedEventRepository;
 
     public void handleCompletion(UserDeletionCompletedEvent event) {
+
+        // 1. Validate the incoming event
         if (event == null
                 || event.eventId() == null || event.eventId().isBlank()
                 || !"UserDeletionCompleted".equals(event.eventType())
@@ -35,55 +44,81 @@ public class UserDeletionCompletionService {
                 || event.data().deletionRequestId().isBlank()
                 || event.data().serviceName() == null
                 || event.data().serviceName().isBlank()) {
-            throw new IllegalArgumentException("Malformed UserDeletionCompleted event");
+
+            throw new IllegalArgumentException(
+                    "Malformed UserDeletionCompleted event"
+            );
         }
+
         String serviceName = event.data().serviceName().toLowerCase();
-        if (!REQUIRED_SERVICES.contains(serviceName)) {
-            throw new IllegalArgumentException("Unknown service completion");
-        }
+        String processedEventId = event.eventId() + ":" + CONSUMER;
 
-        User user = userRepository.findById(event.data().userId()).orElse(null);
-        if (user == null
-                || user.getStatus() != UserStatus.DELETION_PENDING
-                || !event.data().deletionRequestId().equals(user.getDeletionRequestId())) {
-            throw new IllegalArgumentException("Completion does not match the pending deletion request");
-        }
-
-        try {
-            processedEventRepository.save(ProcessedEvent.builder()
-                    .id(event.eventId() + ":" + CONSUMER)
-                    .eventId(event.eventId())
-                    .eventType(event.eventType())
-                    .consumer(CONSUMER)
-                    .status("RECEIVED")
-                    .processedAt(Instant.now())
-                    .build());
-        } catch (DuplicateKeyException ignored) {
+        // 2. Ignore events that have already been processed.
+        // This check must happen before looking up the user because
+        // the user may already have been physically deleted.
+        if (processedEventRepository.existsById(processedEventId)) {
             return;
         }
 
+        if (!REQUIRED_SERVICES.contains(serviceName)) {
+            throw new IllegalArgumentException(
+                    "Unknown service completion: " + serviceName
+            );
+        }
+
+        // 3. Find the user whose deletion is pending
+        User user = userRepository.findById(event.data().userId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "User not found for deletion completion"
+                ));
+
+        // 4. Verify that the completion belongs to the current request
+        if (user.getStatus() != UserStatus.DELETION_PENDING
+                || !event.data().deletionRequestId()
+                .equals(user.getDeletionRequestId())) {
+
+            throw new IllegalArgumentException(
+                    "Completion does not match the pending deletion request"
+            );
+        }
+
+        // 5. Register this event as processed
+        try {
+            processedEventRepository.save(
+                    ProcessedEvent.builder()
+                            .id(processedEventId)
+                            .eventId(event.eventId())
+                            .eventType(event.eventType())
+                            .consumer(CONSUMER)
+                            .status("RECEIVED")
+                            .processedAt(Instant.now())
+                            .build()
+            );
+        } catch (DuplicateKeyException ignored) {
+            // Another delivery already registered this event.
+            return;
+        }
+
+        // 6. Record the service completion
         Set<String> completed = user.getDeletionCompletedServices();
+
         if (completed == null) {
             completed = new java.util.HashSet<>();
             user.setDeletionCompletedServices(completed);
         }
+
         completed.add(serviceName);
 
-        if (REQUIRED_SERVICES.equals(completed)) {
-            finalizeTombstone(user);
-        }
-        userRepository.save(user);
-    }
+        // 7. Check whether all six services have completed deletion
+        if (completed.containsAll(REQUIRED_SERVICES)) {
 
-    private void finalizeTombstone(User user) {
-        Instant now = Instant.now();
-        user.setStatus(UserStatus.INACTIVE);
-        user.setDeletionFinalizedAt(now);
-        user.setFirstName("Deleted");
-        user.setLastName("User");
-        user.setEmail("deleted-" + user.getId() + "@deleted.invalid");
-        user.setPasswordHash(null);
-        user.setRoleId(null);
-        user.setUpdatedAt(now);
+            // 8. Physically delete the user from MongoDB
+            userRepository.delete(user);
+
+        } else {
+
+            // 9. Save progress while waiting for remaining services
+            userRepository.save(user);
+        }
     }
 }
