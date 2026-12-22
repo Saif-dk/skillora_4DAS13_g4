@@ -7,11 +7,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import tn.esprit.classe.dto.PaymentData;
-import tn.esprit.classe.dto.PaymentSucceededEvent;
+import tn.esprit.classe.dto.EventEnvelope;
 import tn.esprit.classe.service.PaymentEventService;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,20 +25,23 @@ public class DevController {
 
     @PostMapping("/simulate-payment/{enrollmentId}")
     ResponseEntity<Map<String, Object>> simulatePayment(@PathVariable Long enrollmentId) {
-        PaymentData data = new PaymentData();
-        data.setPaymentId("payment-" + UUID.randomUUID());
-        data.setEnrollmentId(enrollmentId);
-        data.setStudentId(0L);
-        data.setAmount(new BigDecimal("150.00"));
-        data.setCurrency("EUR");
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("paymentId", "payment-" + UUID.randomUUID());
+        data.put("enrollmentId", String.valueOf(enrollmentId));
+        data.put("studentId", "dev-student");
+        data.put("amount", "150.00");
+        data.put("currency", "EUR");
 
-        PaymentSucceededEvent event = new PaymentSucceededEvent();
+        EventEnvelope event = new EventEnvelope();
         event.setEventId("event-" + UUID.randomUUID());
         event.setEventType("PaymentSucceeded");
+        event.setEventVersion(1);
         event.setOccurredAt(Instant.now().toString());
+        event.setProducer("dev");
+        event.setCorrelationId(event.getEventId());
         event.setData(data);
 
-        paymentEventService.process(event);
+        paymentEventService.handlePaymentSucceeded(event);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("processed", true);

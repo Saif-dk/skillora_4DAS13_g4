@@ -7,9 +7,9 @@ import java.util.List;
 
 public interface ClassroomRepository extends JpaRepository<Classroom, Long> {
 
-    List<Classroom> findByCourseId(Long courseId);
+    List<Classroom> findByCourseId(String courseId);
 
-    List<Classroom> findByInstructorId(Long instructorId);
+    List<Classroom> findByInstructorId(String instructorId);
 
-    List<Classroom> findByCourseIdAndInstructorId(Long courseId, Long instructorId);
+    List<Classroom> findByCourseIdAndInstructorId(String courseId, String instructorId);
 }

@@ -35,10 +35,10 @@ public class Classroom {
     private String description;
 
     @Column(nullable = false)
-    private Long courseId;
+    private String courseId;
 
     @Column(nullable = false)
-    private Long instructorId;
+    private String instructorId;
 
     @Column(nullable = false)
     private Integer capacity;

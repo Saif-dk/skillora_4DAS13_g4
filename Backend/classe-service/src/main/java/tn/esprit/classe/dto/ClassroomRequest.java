@@ -17,13 +17,13 @@ public class ClassroomRequest {
 
     private String description;
 
-    @NotNull(message = "L'identifiant du cours est obligatoire")
-    private Long courseId;
+    @NotBlank(message = "L'identifiant du cours est obligatoire")
+    private String courseId;
 
-    @NotNull(message = "L'identifiant du formateur est obligatoire")
-    private Long instructorId;
+    @NotBlank(message = "L'identifiant du formateur est obligatoire")
+    private String instructorId;
 
-    @NotNull(message = "La capacité est obligatoire")
-    @Positive(message = "La capacité doit être positive")
+    @NotNull(message = "La capacitǸ est obligatoire")
+    @Positive(message = "La capacitǸ doit Ǧtre positive")
     private Integer capacity;
 }

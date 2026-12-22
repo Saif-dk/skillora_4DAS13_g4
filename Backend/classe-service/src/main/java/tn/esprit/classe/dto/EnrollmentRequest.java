@@ -1,6 +1,6 @@
 package tn.esprit.classe.dto;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,6 +10,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class EnrollmentRequest {
 
-    @NotNull(message = "L'identifiant de l'étudiant est obligatoire")
-    private Long studentId;
+    @NotBlank(message = "L'identifiant de l'Ǹtudiant est obligatoire")
+    private String studentId;
 }
