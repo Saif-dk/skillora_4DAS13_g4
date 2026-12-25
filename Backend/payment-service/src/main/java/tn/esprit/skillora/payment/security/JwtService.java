@@ -1,35 +1,51 @@
+
 package tn.esprit.skillora.payment.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
-
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 
 @Service
 public class JwtService {
 
-    private final SecretKey signingKey;
+    private final JwksKeyProvider jwksKeyProvider;
+    private final String audience;
 
-    public JwtService(@Value("${app.jwt.secret}") String secret) {
-        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    public JwtService(
+            JwksKeyProvider jwksKeyProvider,
+            @Value("${app.jwt.audience:skillora-api}") String audience) {
+        this.jwksKeyProvider = jwksKeyProvider;
+        this.audience = audience;
     }
 
     public AuthUser parse(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        Jwt jwt = jwksKeyProvider.decode(token);
 
-        String userId = claims.getSubject();
-        String role = claims.get("role", String.class);
-        if (userId == null || userId.isBlank() || role == null || role.isBlank()) {
-            throw new IllegalArgumentException("JWT is missing required identity claims");
+        if (jwt.getAudience() == null
+                || !jwt.getAudience().contains(audience)) {
+            throw new JwtException("Invalid JWT audience");
         }
-        return new AuthUser(userId, claims.get("email", String.class), role);
+
+        String tokenType = jwt.getClaimAsString("typ");
+
+        if (!"user".equals(tokenType)) {
+            throw new JwtException(
+                    "Only user tokens are accepted on user endpoints"
+            );
+        }
+
+        String userId = jwt.getSubject();
+        String role = jwt.getClaimAsString("role");
+        String email = jwt.getClaimAsString("email");
+
+        if (userId == null || userId.isBlank()
+                || role == null || role.isBlank()) {
+            throw new JwtException(
+                    "JWT is missing required identity claims"
+            );
+        }
+
+        return new AuthUser(userId, email, role);
     }
 }

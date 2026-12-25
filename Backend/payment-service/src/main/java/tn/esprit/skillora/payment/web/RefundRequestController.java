@@ -1,3 +1,4 @@
+
 package tn.esprit.skillora.payment.web;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -6,21 +7,13 @@ import tn.esprit.skillora.payment.domain.RefundStatus;
 import tn.esprit.skillora.payment.dto.PageResponse;
 import tn.esprit.skillora.payment.dto.RefundDecisionRequest;
 import tn.esprit.skillora.payment.dto.RefundResponse;
-import tn.esprit.skillora.payment.service.RefundService;
 import tn.esprit.skillora.payment.security.AuthUser;
+import tn.esprit.skillora.payment.service.RefundService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/refund-requests")
@@ -35,9 +28,15 @@ public class RefundRequestController {
 
     @GetMapping
     public PageResponse<RefundResponse> list(
-            @RequestParam(name = "status", required = false) RefundStatus status,
-            @PageableDefault(size = 20, sort = "requestedAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
+            @RequestParam(name = "status", required = false)
+            RefundStatus status,
+            @PageableDefault(
+                    size = 20,
+                    sort = "requestedAt",
+                    direction = Sort.Direction.DESC
+            )
+            Pageable pageable
+    ) {
         return refundService.listRequests(status, pageable);
     }
 
@@ -47,21 +46,23 @@ public class RefundRequestController {
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<RefundResponse> approve(
+    public RefundResponse approve(
             @PathVariable("id") Long id,
-            @AuthenticationPrincipal AuthUser admin) {
-        RefundResponse response = refundService.approve(id, admin.userId());
-        if (response.status() == RefundStatus.FAILED) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(response);
-        }
-        return ResponseEntity.ok(response);
+            @AuthenticationPrincipal AuthUser admin
+    ) {
+        return refundService.approve(id, admin.userId());
     }
 
     @PostMapping("/{id}/reject")
     public RefundResponse reject(
             @PathVariable("id") Long id,
             @Valid @RequestBody RefundDecisionRequest request,
-            @AuthenticationPrincipal AuthUser admin) {
-        return refundService.reject(id, admin.userId(), request.reason());
+            @AuthenticationPrincipal AuthUser admin
+    ) {
+        return refundService.reject(
+                id,
+                admin.userId(),
+                request.reason()
+        );
     }
 }

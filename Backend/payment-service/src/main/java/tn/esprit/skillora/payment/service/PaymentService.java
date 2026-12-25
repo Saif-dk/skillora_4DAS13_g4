@@ -1,3 +1,4 @@
+
 package tn.esprit.skillora.payment.service;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -14,15 +15,10 @@ import tn.esprit.skillora.payment.dto.PaymentOwnershipResponse;
 import tn.esprit.skillora.payment.exception.ConflictException;
 import tn.esprit.skillora.payment.exception.BadRequestException;
 import tn.esprit.skillora.payment.exception.DependencyUnavailableException;
-import tn.esprit.skillora.payment.exception.PaymentProviderException;
 import tn.esprit.skillora.payment.exception.ResourceNotFoundException;
-import tn.esprit.skillora.payment.gateway.ChargeRequest;
-import tn.esprit.skillora.payment.gateway.ChargeSession;
-import tn.esprit.skillora.payment.gateway.PaymentGateway;
 import tn.esprit.skillora.payment.repository.InvoiceRepository;
 import tn.esprit.skillora.payment.repository.PaymentRepository;
 import tn.esprit.skillora.payment.security.AuthUser;
-import tn.esprit.skillora.payment.security.CorrelationIdContext;
 import tn.esprit.skillora.payment.security.PaymentAccessPolicy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -46,61 +42,97 @@ import java.util.Set;
 @Service
 public class PaymentService {
 
-    /** Statuses that mean "the student already has (or is about to have) this course". */
     static final Set<PaymentStatus> LIVE_STATUSES =
-            EnumSet.of(PaymentStatus.PENDING, PaymentStatus.SUCCESS, PaymentStatus.PARTIALLY_REFUNDED);
+            EnumSet.of(
+                    PaymentStatus.PENDING,
+                    PaymentStatus.SUCCESS,
+                    PaymentStatus.PARTIALLY_REFUNDED
+            );
 
     private final PaymentRepository payments;
     private final InvoiceRepository invoices;
-    private final PaymentGateway gateway;
-    private final PaymentSettlementService settlement;
     private final PaymentProperties properties;
     private final CourseCommunicationService courseCommunication;
     private final ClassroomCommunicationService classroomCommunication;
 
-    public PaymentService(PaymentRepository payments, InvoiceRepository invoices, PaymentGateway gateway,
-                          PaymentSettlementService settlement, PaymentProperties properties,
-                          CourseCommunicationService courseCommunication,
-                          ClassroomCommunicationService classroomCommunication) {
+    public PaymentService(
+            PaymentRepository payments,
+            InvoiceRepository invoices,
+            PaymentProperties properties,
+            CourseCommunicationService courseCommunication,
+            ClassroomCommunicationService classroomCommunication
+    ) {
         this.payments = payments;
         this.invoices = invoices;
-        this.gateway = gateway;
-        this.settlement = settlement;
         this.properties = properties;
         this.courseCommunication = courseCommunication;
         this.classroomCommunication = classroomCommunication;
     }
 
     /**
-     * Starts a payment. Deliberately NOT @Transactional: no DB transaction is held open
-     * while we wait for the payment provider (remote call).
+     * Creates a payment request.
+     * The request remains PENDING until an administrator reviews it.
      */
-    public PaymentResponse initiate(InitiatePaymentRequest request, AuthUser requester, String idempotencyKey) {
-        PaymentAccessPolicy.requireOwnerOrAdmin(request.studentId(), requester,
-                "You can only initiate payments for yourself");
+    public PaymentResponse initiate(
+            InitiatePaymentRequest request,
+            AuthUser requester,
+            String idempotencyKey
+    ) {
+        PaymentAccessPolicy.requireOwnerOrAdmin(
+                request.studentId(),
+                requester,
+                "You can only create payment requests for yourself"
+        );
+
         validateIdempotencyKey(idempotencyKey);
+
         String fingerprint = fingerprint(request);
-        Payment existing = payments.findByStudentIdAndIdempotencyKey(request.studentId(), idempotencyKey)
+
+        Payment existing = payments
+                .findByStudentIdAndIdempotencyKey(
+                        request.studentId(),
+                        idempotencyKey
+                )
                 .orElse(null);
+
         if (existing != null) {
-            return replay(existing, fingerprint, request);
+            return replay(existing, fingerprint);
         }
 
-        verifyEnrollment(request.enrollmentId(), request.studentId(),
-                request.courseId());
+        verifyEnrollment(
+                request.enrollmentId(),
+                request.studentId(),
+                request.courseId()
+        );
+
         CourseInfo course = validatePurchasableCourse(request.courseId());
+
         String currency = request.currency() == null || request.currency().isBlank()
                 ? properties.getCurrency()
                 : request.currency().toUpperCase(Locale.ROOT);
-        if (course.price() == null || request.amount().compareTo(course.price()) != 0) {
-            throw new ConflictException("Payment amount does not match the current course price");
+
+        if (course.price() == null
+                || request.amount().compareTo(course.price()) != 0) {
+            throw new ConflictException(
+                    "Payment amount does not match the current course price"
+            );
         }
-        if (course.currency() != null && !currency.equalsIgnoreCase(course.currency())) {
-            throw new ConflictException("Payment currency does not match the course currency");
+
+        if (course.currency() != null
+                && !currency.equalsIgnoreCase(course.currency())) {
+            throw new ConflictException(
+                    "Payment currency does not match the course currency"
+            );
         }
-        // business rule: no second live payment for the same course
-        if (payments.existsByStudentIdAndCourseIdAndStatusIn(request.studentId(), request.courseId(), LIVE_STATUSES)) {
-            throw new ConflictException("This student already has a pending or completed payment for this course");
+
+        if (payments.existsByStudentIdAndCourseIdAndStatusIn(
+                request.studentId(),
+                request.courseId(),
+                LIVE_STATUSES
+        )) {
+            throw new ConflictException(
+                    "This student already has a pending or completed payment request for this course"
+            );
         }
 
         Payment payment = new Payment();
@@ -111,175 +143,260 @@ public class PaymentService {
         payment.setEnrollmentId(request.enrollmentId());
         payment.setIdempotencyKey(idempotencyKey);
         payment.setRequestFingerprint(fingerprint);
-        payment.setAmount(request.amount().setScale(2, RoundingMode.HALF_UP));
+        payment.setAmount(
+                request.amount().setScale(2, RoundingMode.HALF_UP)
+        );
         payment.setCurrency(currency);
         payment.setPaymentMethod(request.paymentMethod());
         payment.setStatus(PaymentStatus.PENDING);
 
         try {
-            payment = payments.saveAndFlush(payment);   // the partial unique index also guards concurrent requests
-        } catch (DataIntegrityViolationException e) {
-            Payment idempotent = payments.findByStudentIdAndIdempotencyKey(request.studentId(), idempotencyKey)
+            payment = payments.saveAndFlush(payment);
+        } catch (DataIntegrityViolationException exception) {
+            Payment idempotent = payments
+                    .findByStudentIdAndIdempotencyKey(
+                            request.studentId(),
+                            idempotencyKey
+                    )
                     .orElse(null);
+
             if (idempotent != null) {
-                return replay(idempotent, fingerprint, request);
+                return replay(idempotent, fingerprint);
             }
-            throw new ConflictException("This student already has a pending or completed payment for this course");
+
+            throw new ConflictException(
+                    "This student already has a pending or completed payment request for this course"
+            );
         }
 
-        return createProviderCheckout(payment);
+        return PaymentResponse.of(payment, null);
     }
 
-    private PaymentResponse createProviderCheckout(Payment payment) {
-        // open the payment at the provider
-        String label = payment.getCourseTitle() != null && !payment.getCourseTitle().isBlank()
-                ? payment.getCourseTitle() : "course #" + payment.getCourseId();
-        ChargeSession session;
-        try {
-            session = gateway.createCharge(new ChargeRequest(payment.getId(),
-                    "payment:" + payment.getId() + ":charge", CorrelationIdContext.currentOrNew(),
-                    payment.getAmount(),
-                    payment.getCurrency(), "Course: " + label, payment.getPaymentMethod()));
-        } catch (RuntimeException e) {
-            settlement.markFailed(payment.getId(), "Provider error: " + e.getMessage(), "PROVIDER_ERROR");
-            if (e instanceof PaymentProviderException) {
-                throw e;
-            }
-            throw new PaymentProviderException("Payment provider error", e);
-        }
-
-        payment.setTransactionReference(session.transactionReference());
-        payment.setCheckoutUrl(session.checkoutUrl());
-        payment = payments.save(payment);
-        return PaymentResponse.of(payment, null, session.checkoutUrl());
-    }
-
-    private PaymentResponse replay(Payment payment, String fingerprint, InitiatePaymentRequest request) {
+    private PaymentResponse replay(Payment payment, String fingerprint) {
         if (!fingerprint.equals(payment.getRequestFingerprint())) {
-            throw new ConflictException("Idempotency-Key was already used with a different payment request");
+            throw new ConflictException(
+                    "Idempotency-Key was already used with a different payment request"
+            );
         }
-        if (payment.getStatus() == PaymentStatus.FAILED) {
-            throw new ConflictException("This idempotent payment attempt failed; use a new Idempotency-Key");
-        }
-        if (payment.getCheckoutUrl() != null) {
-            return PaymentResponse.of(payment, null, payment.getCheckoutUrl());
-        }
-        if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new ConflictException("This payment request is already being processed");
-        }
-        return createProviderCheckout(payment);
+
+        return PaymentResponse.of(
+                payment,
+                invoices.findByPaymentId(payment.getId())
+                        .map(Invoice::getId)
+                        .orElse(null)
+        );
     }
 
     private static void validateIdempotencyKey(String key) {
-        if (key == null || key.isBlank() || key.length() > 128
+        if (key == null
+                || key.isBlank()
+                || key.length() > 128
                 || !key.matches("[A-Za-z0-9._:-]+")) {
-            throw new BadRequestException("Idempotency-Key must contain 1 to 128 safe characters");
+            throw new BadRequestException(
+                    "Idempotency-Key must contain 1 to 128 safe characters"
+            );
         }
     }
 
     private static String fingerprint(InitiatePaymentRequest request) {
-        String normalized = String.join("\u0000",
+        String normalized = String.join(
+                "\u0000",
                 request.studentId(),
                 request.studentName() == null ? "" : request.studentName(),
                 String.valueOf(request.courseId()),
                 String.valueOf(request.enrollmentId()),
-                request.amount().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                request.amount()
+                        .setScale(2, RoundingMode.HALF_UP)
+                        .toPlainString(),
                 request.currency() == null || request.currency().isBlank()
                         ? ""
                         : request.currency().toUpperCase(Locale.ROOT),
-                request.paymentMethod().name());
+                request.paymentMethod().name()
+        );
+
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(normalized.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(normalized.getBytes(StandardCharsets.UTF_8))
+            );
         } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
+            throw new IllegalStateException(
+                    "SHA-256 is not available",
+                    exception
+            );
         }
     }
 
     @Transactional(readOnly = true)
-    public PaymentStatusResponse getStatus(Long paymentId, AuthUser requester) {
+    public PaymentStatusResponse getStatus(
+            Long paymentId,
+            AuthUser requester
+    ) {
         Payment payment = findAndAuthorize(paymentId, requester);
-        return new PaymentStatusResponse(payment.getId(), payment.getStatus(), payment.getUpdatedAt());
+
+        return new PaymentStatusResponse(
+                payment.getId(),
+                payment.getStatus(),
+                payment.getUpdatedAt()
+        );
     }
 
     @Transactional(readOnly = true)
-    public PaymentResponse getPayment(Long paymentId, AuthUser requester) {
+    public PaymentResponse getPayment(
+            Long paymentId,
+            AuthUser requester
+    ) {
         Payment payment = findAndAuthorize(paymentId, requester);
-        Long invoiceId = invoices.findByPaymentId(paymentId).map(Invoice::getId).orElse(null);
-        return PaymentResponse.of(payment, invoiceId, null);
+
+        Long invoiceId = invoices.findByPaymentId(paymentId)
+                .map(Invoice::getId)
+                .orElse(null);
+
+        return PaymentResponse.of(payment, invoiceId);
     }
 
     @Transactional(readOnly = true)
-    public PaymentOwnershipResponse getOwnership(Long paymentId, String userId) {
+    public PaymentOwnershipResponse getOwnership(
+            Long paymentId,
+            String userId
+    ) {
         return payments.findById(paymentId)
                 .map(payment -> new PaymentOwnershipResponse(
                         true,
                         payment.getStudentId().equals(userId),
                         payment.getStatus(),
-                        payment.getAmount()))
-                .orElseGet(() -> new PaymentOwnershipResponse(false, false, null, null));
+                        payment.getAmount()
+                ))
+                .orElseGet(() ->
+                        new PaymentOwnershipResponse(
+                                false,
+                                false,
+                                null,
+                                null
+                        )
+                );
     }
 
-    /** Payment list / history / follow-up, optionally filtered by status and by student. */
     @Transactional(readOnly = true)
-    public PageResponse<PaymentResponse> search(PaymentStatus status, String studentId, Pageable pageable) {
-        Specification<Payment> spec = (root, query, cb) -> cb.conjunction();
-        if (status != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), status));
-        }
-        if (studentId != null && !studentId.isBlank()) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("studentId"), studentId));
-        }
-        return toPage(payments.findAll(spec, pageable));
-    }
+    public PageResponse<PaymentResponse> search(
+            PaymentStatus status,
+            String studentId,
+            Pageable pageable
+    ) {
+        Specification<Payment> spec =
+                (root, query, cb) -> cb.conjunction();
 
-    private Payment find(Long paymentId) {
-        return payments.findById(paymentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Payment " + paymentId + " not found"));
+        if (status != null) {
+            spec = spec.and(
+                    (root, query, cb) ->
+                            cb.equal(root.get("status"), status)
+            );
+        }
+
+        if (studentId != null && !studentId.isBlank()) {
+            spec = spec.and(
+                    (root, query, cb) ->
+                            cb.equal(root.get("studentId"), studentId)
+            );
+        }
+
+        return toPage(payments.findAll(spec, pageable));
     }
 
     private CourseInfo getPurchasableCourse(String courseId) {
         try {
             return courseCommunication.getCourse(courseId);
         } catch (CallNotPermittedException exception) {
-            throw new DependencyUnavailableException("Course service circuit is open", exception);
+            throw new DependencyUnavailableException(
+                    "Course service circuit is open",
+                    exception
+            );
         }
     }
 
-    private void verifyEnrollment(String enrollmentId, String studentId, String courseId) {
+    private void verifyEnrollment(
+            String enrollmentId,
+            String studentId,
+            String courseId
+    ) {
         try {
-            classroomCommunication.checkEnrollment(enrollmentId, studentId, courseId);
+            classroomCommunication.checkEnrollment(
+                    enrollmentId,
+                    studentId,
+                    courseId
+            );
         } catch (CallNotPermittedException exception) {
-            throw new DependencyUnavailableException("Classroom service circuit is open", exception);
+            throw new DependencyUnavailableException(
+                    "Classroom service circuit is open",
+                    exception
+            );
         }
     }
 
     private CourseInfo validatePurchasableCourse(String courseId) {
         CourseInfo course = getPurchasableCourse(courseId);
-        if (course == null || course.id() == null || !courseId.equals(course.id())) {
-            throw new DependencyUnavailableException("Course service returned an inconsistent course response", null);
+
+        if (course == null
+                || course.id() == null
+                || !courseId.equals(course.id())) {
+            throw new DependencyUnavailableException(
+                    "Course service returned an inconsistent course response",
+                    null
+            );
         }
+
         if (!"PUBLISHED".equalsIgnoreCase(course.status())) {
-            throw new ConflictException("Only published courses can be purchased");
+            throw new ConflictException(
+                    "Only published courses can be purchased"
+            );
         }
+
         return course;
     }
 
-    private Payment findAndAuthorize(Long paymentId, AuthUser requester) {
-        Payment payment = find(paymentId);
-        PaymentAccessPolicy.requireOwnerOrAdmin(payment.getStudentId(), requester,
-                "You can only view your own payment");
+    private Payment findAndAuthorize(
+            Long paymentId,
+            AuthUser requester
+    ) {
+        Payment payment = payments.findById(paymentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment " + paymentId + " not found"
+                        )
+                );
+
+        PaymentAccessPolicy.requireOwnerOrAdmin(
+                payment.getStudentId(),
+                requester,
+                "You can only view your own payment"
+        );
+
         return payment;
     }
 
     private PageResponse<PaymentResponse> toPage(Page<Payment> page) {
-        List<Long> ids = page.getContent().stream().map(Payment::getId).toList();
+        List<Long> ids = page.getContent()
+                .stream()
+                .map(Payment::getId)
+                .toList();
+
         Map<Long, Long> invoiceIdByPayment = new HashMap<>();
+
         if (!ids.isEmpty()) {
             for (Invoice invoice : invoices.findByPaymentIdIn(ids)) {
-                invoiceIdByPayment.put(invoice.getPayment().getId(), invoice.getId());
+                invoiceIdByPayment.put(
+                        invoice.getPayment().getId(),
+                        invoice.getId()
+                );
             }
         }
-        return PageResponse.of(page, p -> PaymentResponse.of(p, invoiceIdByPayment.get(p.getId()), null));
+
+        return PageResponse.of(
+                page,
+                payment -> PaymentResponse.of(
+                        payment,
+                        invoiceIdByPayment.get(payment.getId())
+                )
+        );
     }
 }

@@ -95,23 +95,20 @@ info:
 # PAYMENT SETTINGS
 # ==========================================
 payment:
-  provider: ${PAYMENT_PROVIDER:simulated}
   currency: ${PAYMENT_CURRENCY:EUR}
-  webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev-only-9f2c7a4e81b6d305-local-webhook-secret}
-  checkout-base-url: ${PAYMENT_CHECKOUT_URL:http://localhost:4200/checkout}
-  pending-expiry-minutes: 30
-  expiry-check-interval-ms: 60000
 
 app:
   jwt:
-    secret: ${APP_JWT_SECRET:ChangeMeWithAVeryLongSecretKey_AtLeast32Chars!}
+    jwks-uri: ${USER_SERVICE_JWKS_URI:http://localhost:8086/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:skillora-user-service}
+    audience: ${JWT_AUDIENCE:skillora-api}
+
   service-token:
     jwks-uri: ${SERVICE_TOKEN_JWKS_URI:}
     issuer: ${SERVICE_TOKEN_ISSUER:skillora-user-service}
     audience: ${SERVICE_TOKEN_AUDIENCE:skillora-payment-service}
-    client-id: ${SERVICE_CLIENT_ID:}
-    client-secret: ${SERVICE_CLIENT_SECRET:}
-
+    client-id: payment-service
+    client-secret: SkilloraInternalSecret_ChangeMe_2026
 messaging:
   outbox:
     interval-ms: ${OUTBOX_INTERVAL_MS:1500}
