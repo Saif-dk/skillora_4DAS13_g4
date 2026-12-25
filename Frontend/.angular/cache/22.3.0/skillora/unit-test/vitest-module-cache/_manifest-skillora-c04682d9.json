@@ -1,0 +1,23 @@
+{
+  "name": "skillora",
+  "root": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend",
+  "modules": {
+    "client": {
+      "/init-compiler.js": "2f992d1edc0fc0c6581aaae6a4eb7a94d70ab2fa",
+      "/init-testbed.js": "a8d83737d17aa958332359ae70a766e8045b9691",
+      "/chunk-CGZBV6BD.js": "00ddbee615e9338abb222e6efe86c533606a24d2",
+      "/vitest-mock-patch.js": "b6edb3d076de21fed08e78aa0dcec55f922a7c87",
+      "/src/app/app.spec.ts": "7efb27d2bae22ce2d2b46eef4de709602bb47962"
+    }
+  },
+  "externalized": {
+    "client": {
+      "/node_modules/@angular/compiler/fesm2022/compiler.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/compiler/fesm2022/compiler.mjs",
+      "/node_modules/@angular/core/fesm2022/core.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/core/fesm2022/core.mjs",
+      "/node_modules/@angular/core/fesm2022/testing.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/core/fesm2022/testing.mjs",
+      "/node_modules/@angular/platform-browser/fesm2022/testing.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/platform-browser/fesm2022/testing.mjs",
+      "/node_modules/@angular/common/fesm2022/common.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/common/fesm2022/common.mjs",
+      "/node_modules/@angular/router/fesm2022/router.mjs": "C:/Users/admin/Desktop/skillora_4DAS13_g4/Frontend/node_modules/@angular/router/fesm2022/router.mjs"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/chunk-CGZBV6BD.js");
+const __vite_ssr_import_1__ = await __vite_ssr_import__("/node_modules/@angular/core/fesm2022/testing.mjs", {"importedNames":["TestBed"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("/node_modules/@angular/router/fesm2022/router.mjs", {"importedNames":["provideRouter"]});
+const __vite_ssr_import_3__ = await __vite_ssr_import__("/node_modules/@angular/core/fesm2022/core.mjs", {"importedNames":["Component"]});
+const __vite_ssr_import_4__ = await __vite_ssr_import__("/node_modules/@angular/router/fesm2022/router.mjs", {"importedNames":["RouterOutlet"]});
+const __vite_ssr_import_5__ = await __vite_ssr_import__("/node_modules/@angular/core/fesm2022/core.mjs");
+
+// src/app/app.spec.ts
+
+
+// src/app/app.ts
+
+
+
+var App = class _App {
+	static ɵfac = function App_Factory(__ngFactoryType__) {
+		return new (__ngFactoryType__ || _App)();
+	};
+	static ɵcmp = /* @__PURE__ */ __vite_ssr_import_5__.ɵɵdefineComponent({
+		type: _App,
+		selectors: [["app-root"]],
+		decls: 1,
+		vars: 0,
+		template: function App_Template(rf, ctx) {
+			if (rf & 1) {
+				__vite_ssr_import_5__.ɵɵelement(0, "router-outlet");
+			}
+		},
+		dependencies: [__vite_ssr_import_4__.RouterOutlet],
+		styles: ["\n[_nghost-%COMP%] {\n  display: block;\n  min-height: 100vh;\n}"]
+	});
+};
+(() => {
+	(typeof ngDevMode === "undefined" || ngDevMode) && __vite_ssr_import_5__.ɵsetClassMetadata(App, [{
+		type: __vite_ssr_import_3__.Component,
+		args: [{
+			selector: "app-root",
+			imports: [__vite_ssr_import_4__.RouterOutlet],
+			template: "<router-outlet />\n",
+			styles: ["/* src/app/app.scss */\n:host {\n  display: block;\n  min-height: 100vh;\n}\n"]
+		}]
+	}], null, null);
+})();
+(() => {
+	(typeof ngDevMode === "undefined" || ngDevMode) && __vite_ssr_import_5__.ɵsetClassDebugInfo(App, {
+		className: "App",
+		filePath: "src/app/app.ts",
+		lineNumber: 10
+	});
+})();
+// src/app/app.spec.ts
+describe("App", () => {
+	beforeEach(async () => {
+		await __vite_ssr_import_1__.TestBed.configureTestingModule({
+			imports: [App],
+			providers: [(0,__vite_ssr_import_2__.provideRouter)([])]
+		}).compileComponents();
+	});
+	it("should create the app", () => {
+		const fixture = __vite_ssr_import_1__.TestBed.createComponent(App);
+		expect(fixture.componentInstance).toBeTruthy();
+	});
+});
+//# debugId=9c34436a-3f12-59eb-9bc8-57930db68657
+//# sourceMappingURL=spec-app-app.js.map
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJpbXBvcnRzIjoiMiIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjMiLCJkeW5hbWljRGVwcyI6IjQiLCJzdGF0aWNNb2NrcyI6bnVsbCwiaGFzQ292ZXJhZ2VEYXRhIjpmYWxzZX0sIkM6L1VzZXJzL2FkbWluL0Rlc2t0b3AvU0tJTExPUkEvc3JjL2FwcC9hcHAuc3BlYy50cyIseyJ1cmxzIjoiNSIsImlkcyI6IjYifSxbIjciLCI4IiwiOSIsIjEwIl0sW10sWyI3IiwiOCIsIjkiLCIxMCJdLHt9LCIvY2h1bmstQ0daQlY2QkQuanMiLCIvbm9kZV9tb2R1bGVzL0Bhbmd1bGFyL2NvcmUvZmVzbTIwMjIvdGVzdGluZy5tanMiLCIvbm9kZV9tb2R1bGVzL0Bhbmd1bGFyL3JvdXRlci9mZXNtMjAyMi9yb3V0ZXIubWpzIiwiL25vZGVfbW9kdWxlcy9AYW5ndWxhci9jb3JlL2Zlc20yMDIyL2NvcmUubWpzIl0=
+//# vitestSourceMap={"version":3,"mappings":"AAAA,CAAA;AAAA;AACA;ACDA;AACA;;;;;;;;;;AAQM,IAAO,MAAP,MAAO,KAAG;;mCAAH,MAAG;CAAA;;QAAH;EAAG;EAAA;EAAA;EAAA;GAAA;ICThB,sBAAAA,UAAA;;;iBDKY,kCAAY;EAAA;CAAA;;;4FAIX,KAAG;QANf;;aACW;GAAU,SACX,CAAC,kCAAY;GAAC;GAAA;EAAA;;;;6FAIZ,KAAG;EAAA;EAAA;EAAA;CAAA;AAAA;;ADLhB,SAAS,aAAa;CACpB,WAAW,YAAY;EACrB,MAAM,8BAAQ,uBAAuB;GACnC,SAAS,CAAC,GAAG;GACb,WAAW,CAAC,wCAAc,CAAC,CAAC,CAAC;EAC/B,CAAC,EAAE,kBAAkB;CACvB,CAAC;CAED,GAAG,+BAA+B;EAChC,MAAM,UAAU,8BAAQ,gBAAgB,GAAG;EAC3C,OAAO,QAAQ,iBAAiB,EAAE,WAAW;CAC/C,CAAC;AACH,CAAC","names":["\\u0275\\u0275element"],"ignoreList":[],"sources":["app.spec.ts","app.ts","app.html"],"sourcesContent":["import { TestBed } from '@angular/core/testing';\nimport { provideRouter } from '@angular/router';\nimport { App } from './app';\n\ndescribe('App', () => {\n  beforeEach(async () => {\n    await TestBed.configureTestingModule({\n      imports: [App],\n      providers: [provideRouter([])],\n    }).compileComponents();\n  });\n\n  it('should create the app', () => {\n    const fixture = TestBed.createComponent(App);\n    expect(fixture.componentInstance).toBeTruthy();\n  });\n});\n","import { Component } from '@angular/core';\nimport { RouterOutlet } from '@angular/router';\n\n@Component({\n  selector: 'app-root',\n  imports: [RouterOutlet],\n  templateUrl: './app.html',\n  styleUrl: './app.scss',\n})\nexport class App {}\n","<router-outlet />\n"],"file":"/src/app/app.spec.ts"}
