@@ -49,6 +49,7 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/auth/exchange").authenticated()
                         .requestMatchers(
                                 "/api/v1/auth/**",
                                 "/.well-known/jwks.json",

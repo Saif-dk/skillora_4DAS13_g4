@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -111,7 +113,25 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
     }
+    @PostMapping("/exchange")
+    @Operation(
+            summary = "Exchange Keycloak token for Skillora JWT",
+            description = "Validates the Keycloak access token and returns a Skillora application JWT."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Token exchange successful"),
+            @ApiResponse(responseCode = "401", description = "Invalid or missing Keycloak token"),
+            @ApiResponse(responseCode = "403", description = "User account is inactive")
+    })
+    public ResponseEntity<AuthResponse> exchangeToken(
+            Authentication authentication
+    ) {
+        String userId = (String) authentication.getPrincipal();
 
+        return ResponseEntity.ok(
+                authService.exchangeKeycloakToken(userId)
+        );
+    }
     @PostMapping("/service-token")
     @SecurityRequirements
     @Operation(

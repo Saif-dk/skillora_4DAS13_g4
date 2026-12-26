@@ -152,6 +152,38 @@ public class AuthService {
                 .user(toUserResponse(user, roleName))
                 .build();
     }
+    public AuthResponse exchangeKeycloakToken(String userId) {
+        User user = findUserOrThrow(userId);
+
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new ForbiddenOperationException(
+                    "Compte désactivé, contactez l'administrateur"
+            );
+        }
+
+        String roleName = resolveUserRoleName(user);
+
+        if ("UNKNOWN".equals(roleName)) {
+            throw new ForbiddenOperationException(
+                    "User role is not configured"
+            );
+        }
+
+        String fullName = user.getFirstName() + " " + user.getLastName();
+
+        String token = jwtService.generateToken(
+                user.getId(),
+                user.getEmail(),
+                roleName,
+                fullName
+        );
+
+        return AuthResponse.builder()
+                .token(token)
+                .tokenType("Bearer")
+                .user(toUserResponse(user, roleName))
+                .build();
+    }
 
     public ServiceTokenResponse issueServiceToken(ServiceTokenRequest request) {
         ServiceClientProperties.ClientConfig client = serviceClientProperties.getClients().stream()
