@@ -26,7 +26,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/admin/user")
 @Tag(name = "Admin - Événements", description = "Consultation du journal asynchrone RabbitMQ (réservé au rôle ADMIN)")
-@SecurityRequirement(name = "bearerAuth")
+@SecurityRequirement(
+        name = "keycloakOAuth2",
+        scopes = {"openid", "profile", "email"}
+)
 public class AdminEventController {
 
     private static final int DEFAULT_LIMIT = 50;

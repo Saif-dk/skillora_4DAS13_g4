@@ -30,7 +30,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/admin")
 @Tag(name = "Admin - Utilisateurs", description = "Endpoints d'administration des utilisateurs (réservés au rôle ADMIN)")
-@SecurityRequirement(name = "bearerAuth")
+@SecurityRequirement(
+        name = "keycloakOAuth2",
+        scopes = {"openid", "profile", "email"}
+)
 public class AdminUserController {
 
     private final AuthService authService;

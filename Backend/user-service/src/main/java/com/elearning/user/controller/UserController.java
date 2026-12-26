@@ -26,7 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/users")
 @Tag(name = "Profil", description = "Gestion du profil de l'utilisateur authentifié")
-@SecurityRequirement(name = "bearerAuth")
+@SecurityRequirement(
+        name = "keycloakOAuth2",
+        scopes = {"openid", "profile", "email"}
+)
 public class UserController {
 
     private final AuthService authService;
