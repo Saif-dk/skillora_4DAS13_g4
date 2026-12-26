@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+
+export type QueryParams = Record<string, string | number | boolean | null | undefined>;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -9,16 +11,18 @@ export class ApiService {
 
   constructor(private http: HttpClient) {}
 
-  get<T>(path: string, query?: Record<string, string | number | undefined>): Observable<T> {
-    let params = new HttpParams();
-    Object.entries(query ?? {}).forEach(([key, value]) => {
-      if (value !== undefined && value !== '') params = params.set(key, String(value));
-    });
-    return this.http.get<T>(`${this.base}${path}`, { params });
+  get<T>(path: string, query?: QueryParams): Observable<T> {
+    return this.http.get<T>(`${this.base}${path}`, { params: this.buildParams(query) });
   }
 
-  post<T>(path: string, body: unknown, headers?: Record<string, string>): Observable<T> {
-    return this.http.post<T>(`${this.base}${path}`, body, { headers });
+  getBlob(path: string): Observable<Blob> {
+    return this.http.get(`${this.base}${path}`, { responseType: 'blob' });
+  }
+
+  post<T>(path: string, body: unknown = {}, headers?: Record<string, string>): Observable<T> {
+    return this.http.post<T>(`${this.base}${path}`, body, {
+      headers: headers ? new HttpHeaders(headers) : undefined
+    });
   }
 
   put<T>(path: string, body: unknown): Observable<T> {
@@ -31,5 +35,15 @@ export class ApiService {
 
   delete<T>(path: string): Observable<T> {
     return this.http.delete<T>(`${this.base}${path}`);
+  }
+
+  private buildParams(query?: QueryParams): HttpParams {
+    let params = new HttpParams();
+    Object.entries(query ?? {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+    return params;
   }
 }

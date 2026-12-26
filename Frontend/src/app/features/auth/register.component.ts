@@ -1,202 +1,147 @@
-
 import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { extractErrorMessage } from '../../core/utils/format';
 
 @Component({
   standalone: true,
   selector: 'app-register',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
-    <div class="register-page">
-      <div class="register-card">
+    <main class="auth-page">
+      <section class="auth-card">
         <a class="brand" routerLink="/">
           <span class="brand-mark">S</span> skillora
         </a>
 
-        <div class="heading">
-          <span class="eyebrow">YOUR NEXT CHAPTER</span>
+        <div class="auth-head">
+          <span class="eyebrow">Your next chapter</span>
           <h1>Create your account</h1>
-          <p>Join Skillora and start building your future.</p>
+          <p class="muted">Join Skillora and start learning or teaching today.</p>
         </div>
 
         <form [formGroup]="form" (ngSubmit)="submit()">
-          <div class="name-fields">
-            <div class="field">
-              <label>First name</label>
-              <input type="text" formControlName="firstName"
-                placeholder="Your first name">
-              <small *ngIf="form.controls.firstName.touched &&
-                form.controls.firstName.invalid">
-                First name is required.
-              </small>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="firstName">First name</label>
+              <input id="firstName" type="text" formControlName="firstName" placeholder="Your first name" />
+              @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+                <span class="field-error">First name is required.</span>
+              }
             </div>
 
-            <div class="field">
-              <label>Last name</label>
-              <input type="text" formControlName="lastName"
-                placeholder="Your last name">
-              <small *ngIf="form.controls.lastName.touched &&
-                form.controls.lastName.invalid">
-                Last name is required.
-              </small>
+            <div class="form-field">
+              <label for="lastName">Last name</label>
+              <input id="lastName" type="text" formControlName="lastName" placeholder="Your last name" />
+              @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+                <span class="field-error">Last name is required.</span>
+              }
             </div>
           </div>
 
-          <div class="field">
-            <label>Email address</label>
-            <input type="email" formControlName="email"
-              placeholder="you@example.com">
-            <small *ngIf="form.controls.email.touched &&
-              form.controls.email.invalid">
-              Enter a valid email address.
-            </small>
+          <div class="form-field">
+            <label for="email">Email address</label>
+            <input id="email" type="email" formControlName="email" placeholder="you@example.com" autocomplete="email" />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <span class="field-error">Enter a valid email address.</span>
+            }
           </div>
 
-          <div class="field">
-            <label>Password</label>
-            <input type="password" formControlName="password"
-              placeholder="At least 8 characters">
-            <small *ngIf="form.controls.password.touched &&
-              form.controls.password.invalid">
-              Password must contain at least 8 characters.
-            </small>
+          <div class="form-field">
+            <label for="password">Password</label>
+            <input id="password" type="password" formControlName="password" placeholder="At least 8 characters" autocomplete="new-password" />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <span class="field-error">Password must contain at least 8 characters.</span>
+            }
           </div>
 
-          <div class="field">
-            <label>I want to join as</label>
-            <select formControlName="role">
+          <div class="form-field">
+            <label for="role">I want to join as</label>
+            <select id="role" formControlName="role">
               <option value="STUDENT">Student</option>
               <option value="TEACHER">Teacher</option>
             </select>
           </div>
 
-          <p class="error-message" *ngIf="errorMessage">
-            {{ errorMessage }}
-          </p>
+          @if (errorMessage) {
+            <div class="alert alert-error" style="margin: 2px 0 0;">
+              <span>{{ errorMessage }}</span>
+            </div>
+          }
 
-          <p class="success-message" *ngIf="successMessage">
-            {{ successMessage }}
-          </p>
+          @if (successMessage) {
+            <div class="alert alert-success" style="margin: 2px 0 0;">
+              <span>{{ successMessage }}</span>
+              <a routerLink="/login" class="btn btn-success btn-sm">Log in →</a>
+            </div>
+          }
 
-          <button class="submit-button" type="submit"
-            [disabled]="form.invalid || loading">
-            {{ loading ? 'Creating account...' : 'Create account' }}
+          <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;" [disabled]="form.invalid || loading">
+            {{ loading ? 'Creating account…' : 'Create account' }}
           </button>
         </form>
 
-        <p class="login-link">
+        <p class="auth-footer">
           Already have an account?
-          <a routerLink="/">Go back and log in</a>
+          <a routerLink="/login">Sign in</a>
         </p>
-      </div>
-    </div>
+      </section>
+    </main>
   `,
   styles: [`
-    .register-page {
+    .auth-page {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 40px;
-      background: #f5f6fb;
-      font-family: inherit;
+      background: linear-gradient(155deg, #f4f3ff 0%, #f5f7fb 52%, #eef4ff 100%);
     }
-
-    .register-card {
+    .auth-card {
       width: 100%;
-      max-width: 540px;
-      padding: 42px;
-      background: white;
-      border: 1px solid #e8eaf1;
-      border-radius: 20px;
-      box-shadow: 0 15px 50px rgba(30, 35, 80, .07);
+      max-width: 560px;
+      padding: 44px 42px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
     }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      color: #20234a;
-      font-size: 23px;
-      font-weight: 750;
-      text-decoration: none;
+    .auth-head {
+      margin: 28px 0 24px;
     }
-
-    .brand-mark {
-      display: grid;
-      place-items: center;
-      width: 34px;
-      height: 34px;
-      color: white;
-      background: #5558d9;
-      border-radius: 10px;
-    }
-
-    .heading { margin: 32px 0 25px; }
-    .eyebrow {
-      color: #6265d9;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.5px;
-    }
-
-    h1 {
-      margin: 10px 0;
-      color: #20234a;
+    .auth-head h1 {
       font-size: 30px;
+      letter-spacing: -0.7px;
+      margin: 8px 0 8px;
     }
-
-    .heading p, .login-link { color: #777b91; }
-
-    form { display: flex; flex-direction: column; gap: 17px; }
-    .name-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-    .field { display: flex; flex-direction: column; gap: 7px; }
-
-    label { color: #30334f; font-size: 13px; font-weight: 650; }
-
-    input, select {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 13px 14px;
-      border: 1px solid #e1e3ed;
-      border-radius: 9px;
-      outline: none;
-      color: #292d4b;
-      background: white;
-      font: inherit;
-    }
-
-    input:focus, select:focus { border-color: #6265d9; }
-    small { color: #d04444; font-size: 12px; }
-
-    .submit-button {
-      margin-top: 5px;
-      padding: 14px;
-      border: none;
-      border-radius: 9px;
-      color: white;
-      background: #5558d9;
+    .auth-head p {
       font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
     }
-
-    .submit-button:disabled { opacity: .6; cursor: not-allowed; }
-    .error-message { color: #d04444; font-size: 13px; }
-    .success-message { color: #16834a; font-size: 13px; }
-
-    .login-link { margin: 25px 0 0; text-align: center; font-size: 13px; }
-    .login-link a { color: #5558d9; font-weight: 700; text-decoration: none; }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 17px;
+    }
+    .auth-footer {
+      margin-top: 26px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    .auth-footer a {
+      color: var(--purple);
+      font-weight: 700;
+    }
+    .auth-footer a:hover {
+      text-decoration: underline;
+    }
   `]
 })
 export class RegisterComponent {
   private fb = inject(FormBuilder);
   private http = inject(HttpClient);
-  private router = inject(Router);
 
   loading = false;
   errorMessage = '';
@@ -220,28 +165,15 @@ export class RegisterComponent {
     this.errorMessage = '';
     this.successMessage = '';
 
-    this.http.post(
-      `${environment.apiUrl}/api/v1/auth/register`,
-      this.form.getRawValue()
-    ).subscribe({
+    this.http.post(`${environment.apiUrl}/api/v1/auth/register`, this.form.getRawValue()).subscribe({
       next: () => {
         this.loading = false;
-        this.successMessage =
-          'Account created successfully! You can now log in.';
-        this.form.reset({
-          firstName: '',
-          lastName: '',
-          email: '',
-          password: '',
-          role: 'STUDENT'
-        });
+        this.successMessage = 'Account created successfully! You can now sign in.';
+        this.form.reset({ firstName: '', lastName: '', email: '', password: '', role: 'STUDENT' });
       },
-      error: (error) => {
+      error: (error: unknown) => {
         this.loading = false;
-        this.errorMessage =
-          error.error?.message ||
-          error.error?.error ||
-          'Registration failed. Please try again.';
+        this.errorMessage = extractErrorMessage(error, 'Registration failed. Please try again.');
       }
     });
   }

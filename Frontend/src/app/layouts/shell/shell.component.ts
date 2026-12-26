@@ -1,102 +1,250 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
+import {
+  LucideAngularModule,
+  LayoutDashboard,
+  BookOpen,
+  GraduationCap,
+  Users,
+  Wallet,
+  RotateCcw,
+  FileText,
+  MessageSquare,
+  LifeBuoy,
+  User,
+  LogOut,
+  Layers,
+  Shield
+} from 'lucide-angular';
 import { AuthService } from '../../core/auth/auth.service';
-import { NavItem, UserRole } from '../../core/models/models';
+import { NavItem } from '../../core/models/models';
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
 
 @Component({
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule],
   template: `
     <div class="app-shell">
-      <aside class="sidebar" [class.sidebar-open]="menuOpen()">
-        <a class="brand sidebar-brand" routerLink="/app/dashboard"><span class="brand-mark">S</span>skillora</a>
-        <div class="workspace-label">WORKSPACE</div>
-        <nav class="side-nav">
-          @for (item of navItems(); track item.section) {
-            <a [routerLink]="['/app', item.section]" routerLinkActive="active" (click)="menuOpen.set(false)">
-              <span class="nav-icon">{{ iconFor(item.icon) }}</span><span>{{ item.label }}</span>
-              @if (item.section === 'complaints' && auth.role() === 'ADMIN') { <span class="nav-count">!</span> }
-            </a>
-          }
-        </nav>
+      <aside class="sidebar">
+        <a class="brand sidebar-brand" routerLink="/app/dashboard">
+          <span class="brand-mark">S</span>
+          <span>skillora</span>
+        </a>
+
+        @for (group of navGroups(); track group.label) {
+          <div class="nav-group-label">{{ group.label }}</div>
+          <nav class="side-nav">
+            @for (item of group.items; track item.route) {
+              <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.route === '/app/dashboard' }">
+                <span class="nav-icon-svg">
+                  <lucide-icon [name]="item.icon" [size]="19" [strokeWidth]="2"></lucide-icon>
+                </span>
+                <span>{{ item.label }}</span>
+                @if (item.badge) {
+                  <span class="nav-badge" [class.warn]="item.badgeWarn">{{ item.badge }}</span>
+                }
+              </a>
+            }
+          </nav>
+        }
+
         <div class="sidebar-bottom">
-          <div class="help-card"><div class="help-spark">✦</div><b>Need a hand?</b><p>We're here to help you keep moving.</p><a [routerLink]="['/app','complaints']">Visit support ↗</a></div>
-          <button class="profile-mini" [routerLink]="['/app','profile']">
+          @if (auth.role() !== 'ADMIN') {
+            <div class="help-card">
+              <b>Need a hand?</b>
+              <p>Reach out to our support team about courses, classes, or payments.</p>
+              <a routerLink="/app/complaints">Open support ticket →</a>
+            </div>
+          }
+          <button type="button" class="profile-mini" routerLink="/app/profile">
             <span class="profile-avatar">{{ initials() }}</span>
-            <span class="profile-meta"><b>{{ fullName() }}</b><small>{{ auth.role() }}</small></span>
-            <span class="profile-more">···</span>
+            <span class="profile-meta">
+              <b>{{ fullName() }}</b>
+              <small>{{ auth.role() }}</small>
+            </span>
           </button>
         </div>
       </aside>
+
       <div class="shell-main">
         <header class="topbar">
-          <button class="mobile-menu" (click)="toggleMenu()">☰</button>
-          <div class="breadcrumb"><span>Workspace</span><b>/</b><strong>{{ pageTitle() }}</strong></div>
+          <div class="breadcrumb">
+            <span>Workspace</span>
+            <span>/</span>
+            <strong>{{ pageTitle() }}</strong>
+          </div>
           <div class="topbar-right">
             <span class="today-label">{{ today }}</span>
-            <button class="icon-button" title="Notifications">♧<i></i></button>
-            <button class="top-avatar" [routerLink]="['/app','profile']">{{ initials() }}</button>
-            <button class="logout-button" (click)="logout()">Sign out</button>
+            <span class="role-pill" [class]="roleClass()">{{ auth.role() }}</span>
+            <button type="button" class="top-avatar" routerLink="/app/profile" title="View profile">{{ initials() }}</button>
+            <button type="button" class="logout-button" (click)="logout()">
+              <lucide-icon name="log-out" [size]="15"></lucide-icon>
+              <span>Sign out</span>
+            </button>
           </div>
         </header>
-        <main class="workspace-main"><router-outlet /></main>
+
+        <main class="workspace-main">
+          <router-outlet />
+        </main>
       </div>
     </div>
   `
 })
 export class ShellComponent {
-  toggleMenu(): void {
-  this.menuOpen.update(value => !value);
-}
   auth = inject(AuthService);
   private router = inject(Router);
-  menuOpen = signal(false);
-  today = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date());
-  fullName = computed(() => `${this.auth.user()?.firstName ?? ''} ${this.auth.user()?.lastName ?? ''}`.trim() || 'Your account');
-  initials = computed(() => `${this.auth.user()?.firstName?.[0] ?? 'S'}${this.auth.user()?.lastName?.[0] ?? 'K'}`.toUpperCase());
-  pageTitle = computed(() => {
-    const section = this.router.url.split('/').pop() || 'dashboard';
-    return section.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  });
-  navItems = computed<NavItem[]>(() => {
-    const role = this.auth.role() as UserRole | null;
-    const common: NavItem[] = [
-      { label: 'Overview', icon: 'grid', section: 'dashboard' },
-      { label: 'Explore courses', icon: 'book', section: 'courses' }
-    ];
-    if (role === 'STUDENT') return [
-      ...common,
-      { label: 'My learning', icon: 'graduation', section: 'learning' },
-      { label: 'My classes', icon: 'users', section: 'classes' },
-      { label: 'Payments', icon: 'wallet', section: 'payments' },
-      { label: 'Exams', icon: 'file', section: 'exams' },
-      { label: 'Community forum', icon: 'message', section: 'forum' },
-      { label: 'Support', icon: 'life', section: 'complaints' },
-      { label: 'My profile', icon: 'user', section: 'profile' }
-    ];
-    if (role === 'TEACHER') return [
-      ...common,
-      { label: 'My classes', icon: 'users', section: 'classes' },
-      { label: 'Exams', icon: 'file', section: 'exams' },
-      { label: 'Community forum', icon: 'message', section: 'forum' },
-      { label: 'My support tickets', icon: 'life', section: 'complaints' },
-      { label: 'My profile', icon: 'user', section: 'profile' }
-    ];
-    return [
-      ...common,
-      { label: 'All users', icon: 'users', section: 'users' },
-      { label: 'Classes', icon: 'layers', section: 'classes' },
-      { label: 'Payments', icon: 'wallet', section: 'payments' },
-      { label: 'Refund requests', icon: 'refresh', section: 'refunds' },
-      { label: 'Exams', icon: 'file', section: 'exams' },
-      { label: 'Forum', icon: 'message', section: 'forum' },
-      { label: 'Complaints', icon: 'life', section: 'complaints' },
-      { label: 'My profile', icon: 'user', section: 'profile' }
-    ];
-  });
-  iconFor(icon: string): string {
-    const icons: Record<string, string> = {grid:'▦',book:'▤',graduation:'⌑',users:'♧',wallet:'◫',file:'▧',message:'◌',life:'♡',user:'◎',layers:'▥',refresh:'↻'};
-    return icons[icon] ?? '·';
+  private currentUrl = signal(this.router.url);
+
+  readonly icons = {
+    LayoutDashboard, BookOpen, GraduationCap, Users, Wallet, RotateCcw,
+    FileText, MessageSquare, LifeBuoy, User, LogOut, Layers, Shield
+  };
+
+  today = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(new Date());
+
+  constructor() {
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe(e => this.currentUrl.set(e.urlAfterRedirects));
   }
-  logout(): void { this.auth.logout(); }
+
+  fullName = computed(() => {
+    const u = this.auth.user();
+    return `${u?.firstName ?? ''} ${u?.lastName ?? ''}`.trim() || u?.email || 'Account';
+  });
+
+  initials = computed(() => {
+    const u = this.auth.user();
+    return `${u?.firstName?.[0] ?? 'S'}${u?.lastName?.[0] ?? 'K'}`.toUpperCase();
+  });
+
+  roleClass = computed(() => (this.auth.role() || '').toLowerCase());
+
+  pageTitle = computed(() => {
+    const clean = this.currentUrl().split('?')[0];
+    const parts = clean.split('/').filter(Boolean);
+    const segment = parts[1] || 'dashboard';
+    const labels: Record<string, string> = {
+      dashboard: 'Dashboard',
+      courses: 'Courses',
+      classes: 'Classes',
+      learning: 'My Learning',
+      payments: this.auth.role() === 'ADMIN' ? 'Payments Management' : 'My Payments',
+      refunds: 'Refund Requests',
+      exams: 'Exams',
+      forum: 'Community Forum',
+      complaints: this.auth.role() === 'ADMIN' ? 'Complaints Queue' : 'Support & Complaints',
+      users: 'User Management',
+      profile: 'My Profile'
+    };
+    return labels[segment] ?? segment.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  });
+
+  navGroups = computed<NavGroup[]>(() => {
+    const role = this.auth.role();
+
+    if (role === 'STUDENT') {
+      return [
+        {
+          label: 'Learning',
+          items: [
+            { label: 'Dashboard', icon: 'layout-dashboard', route: '/app/dashboard' },
+            { label: 'Explore Courses', icon: 'book-open', route: '/app/courses' },
+            { label: 'Classes', icon: 'layers', route: '/app/classes' },
+            { label: 'My Learning', icon: 'graduation-cap', route: '/app/learning' },
+            { label: 'Exams', icon: 'file-text', route: '/app/exams' }
+          ]
+        },
+        {
+          label: 'Billing & Community',
+          items: [
+            { label: 'My Payments', icon: 'wallet', route: '/app/payments' },
+            { label: 'Community Forum', icon: 'message-square', route: '/app/forum' },
+            { label: 'Support', icon: 'life-buoy', route: '/app/complaints' }
+          ]
+        },
+        {
+          label: 'Account',
+          items: [
+            { label: 'My Profile', icon: 'user', route: '/app/profile' }
+          ]
+        }
+      ];
+    }
+
+    if (role === 'TEACHER') {
+      return [
+        {
+          label: 'Teaching',
+          items: [
+            { label: 'Dashboard', icon: 'layout-dashboard', route: '/app/dashboard' },
+            { label: 'Courses', icon: 'book-open', route: '/app/courses' },
+            { label: 'Classes & Sessions', icon: 'layers', route: '/app/classes' },
+            { label: 'Exams & Questions', icon: 'file-text', route: '/app/exams' }
+          ]
+        },
+        {
+          label: 'Community',
+          items: [
+            { label: 'Community Forum', icon: 'message-square', route: '/app/forum' },
+            { label: 'Support Tickets', icon: 'life-buoy', route: '/app/complaints' }
+          ]
+        },
+        {
+          label: 'Account',
+          items: [
+            { label: 'My Profile', icon: 'user', route: '/app/profile' }
+          ]
+        }
+      ];
+    }
+
+    return [
+      {
+        label: 'Overview',
+        items: [
+          { label: 'Admin Dashboard', icon: 'layout-dashboard', route: '/app/dashboard' },
+          { label: 'Users', icon: 'users', route: '/app/users' }
+        ]
+      },
+      {
+        label: 'Academic',
+        items: [
+          { label: 'Courses', icon: 'book-open', route: '/app/courses' },
+          { label: 'Classes', icon: 'layers', route: '/app/classes' },
+          { label: 'Exams', icon: 'file-text', route: '/app/exams' }
+        ]
+      },
+      {
+        label: 'Operations',
+        items: [
+          { label: 'Payments', icon: 'wallet', route: '/app/payments' },
+          { label: 'Refund Requests', icon: 'rotate-ccw', route: '/app/refunds' },
+          { label: 'Complaints', icon: 'life-buoy', route: '/app/complaints' },
+          { label: 'Community Forum', icon: 'message-square', route: '/app/forum' }
+        ]
+      },
+      {
+        label: 'Account',
+        items: [
+          { label: 'My Profile', icon: 'user', route: '/app/profile' }
+        ]
+      }
+    ];
+  });
+
+  logout(): void {
+    this.auth.logout();
+  }
 }
