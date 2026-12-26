@@ -32,6 +32,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/internal/**").hasRole("INTERNAL")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/classes/*/enrollments")
+                        .hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/v1/classes/**", "/api/v1/sessions/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/classes/**", "/api/v1/sessions/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/classes/**", "/api/v1/sessions/**").hasAnyRole("TEACHER", "ADMIN")

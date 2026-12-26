@@ -12,10 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import tn.esprit.classe.dto.EnrollmentRequest;
 import tn.esprit.classe.dto.EnrollmentResponse;
 import tn.esprit.classe.service.EnrollmentService;
-
+import org.springframework.security.core.Authentication;
 import java.util.List;
 
 @RestController
@@ -26,9 +25,14 @@ public class EnrollmentController {
     private final EnrollmentService enrollmentService;
 
     @PostMapping("/classes/{classId}/enrollments")
-    ResponseEntity<EnrollmentResponse> enroll(@PathVariable Long classId,
-                                              @Valid @RequestBody EnrollmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(enrollmentService.enroll(classId, request));
+    ResponseEntity<EnrollmentResponse> enroll(
+            @PathVariable Long classId,
+            Authentication authentication) {
+
+        String studentId = authentication.getName();
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(enrollmentService.enroll(classId, studentId));
     }
 
     @GetMapping("/classes/{classId}/enrollments")

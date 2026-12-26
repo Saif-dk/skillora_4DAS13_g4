@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.classe.dto.EligibilityResponse;
 import tn.esprit.classe.dto.EnrollmentMapper;
-import tn.esprit.classe.dto.EnrollmentRequest;
 import tn.esprit.classe.dto.EnrollmentResponse;
 import tn.esprit.classe.dto.PaymentCheckResponse;
 import tn.esprit.classe.exception.BusinessException;
@@ -33,7 +32,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final OutboxPublisher outboxPublisher;
 
     @Override
-    public EnrollmentResponse enroll(Long classroomId, EnrollmentRequest request) {
+    public EnrollmentResponse enroll(Long classroomId, String studentId) {
         Classroom classroom = classroomRepository.findById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classe introuvable"));
         if (classroom.getStatus() != ClassroomStatus.ACTIVE) {
@@ -41,7 +40,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         }
 
         Optional<Enrollment> existing = enrollmentRepository
-                .findByClassroomIdAndStudentId(classroomId, request.getStudentId());
+                .findByClassroomIdAndStudentId(classroomId, studentId);
         if (existing.isPresent() && existing.get().getStatus() != EnrollmentStatus.CANCELLED) {
             throw new ConflictException("L'Ǹtudiant est dǸj�� inscrit dans cette classe");
         }
@@ -60,7 +59,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         } else {
             enrollment = new Enrollment();
             enrollment.setClassroom(classroom);
-            enrollment.setStudentId(request.getStudentId());
+            enrollment.setStudentId(studentId);
             enrollment.setEnrolledAt(LocalDateTime.now());
             enrollment.setStatus(EnrollmentStatus.PENDING_PAYMENT);
         }

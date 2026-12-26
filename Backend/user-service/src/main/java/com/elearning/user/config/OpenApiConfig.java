@@ -32,11 +32,11 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI openAPI() {
-        String authorizationUrl = keycloakIssuer
-                + "/protocol/openid-connect/auth";
+        String authorizationUrl =
+                keycloakIssuer + "/protocol/openid-connect/auth";
 
-        String tokenUrl = keycloakIssuer
-                + "/protocol/openid-connect/token";
+        String tokenUrl =
+                keycloakIssuer + "/protocol/openid-connect/token";
 
         return new OpenAPI()
                 .servers(List.of(
@@ -50,13 +50,9 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("User Service API")
                         .version("1.0")
-                        .description(
-                                "Service de gestion des utilisateurs "
-                                        + "et de l'authentification Keycloak "
-                                        + "pour la plateforme e-learning Skillora."
-                        ))
+                        .description("Skillora User Service API"))
                 .components(new Components()
-                        .addSecuritySchemes("keycloakOAuth2",
+                        .addSecuritySchemes("keycloakBearer",
                                 new SecurityScheme()
                                         .type(SecurityScheme.Type.OAUTH2)
                                         .flows(new OAuthFlows()
@@ -72,10 +68,16 @@ public class OpenApiConfig {
                                                 )
                                         )
                         )
+                        .addSecuritySchemes("skilloraBearer",
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")
+                                        .description("Skillora application JWT"))
                 )
                 .addSecurityItem(
                         new SecurityRequirement()
-                                .addList("keycloakOAuth2", List.of("openid", "profile", "email"))
+                                .addList("skilloraBearer")
                 );
     }
 }

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "Authentification", description = "Endpoints publics d'inscription et de connexion JWT")
@@ -113,6 +113,7 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
     }
+    @SecurityRequirement(name = "keycloakBearer")
     @PostMapping("/exchange")
     @Operation(
             summary = "Exchange Keycloak token for Skillora JWT",

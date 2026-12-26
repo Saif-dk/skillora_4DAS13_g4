@@ -2,11 +2,14 @@
 package com.elearning.user.config;
 
 import com.elearning.user.security.KeycloakAuthenticationConverter;
+import com.elearning.user.security.RsaKeyProvider;
+import com.elearning.user.security.SkilloraAuthenticationConverter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,6 +17,14 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.io.IOException;
@@ -27,13 +38,19 @@ public class SecurityConfig {
 
     private final ObjectMapper objectMapper;
     private final KeycloakAuthenticationConverter keycloakAuthenticationConverter;
+    private final SkilloraAuthenticationConverter skilloraAuthenticationConverter;
+    private final RsaKeyProvider rsaKeyProvider;
 
     public SecurityConfig(
             ObjectMapper objectMapper,
-            KeycloakAuthenticationConverter keycloakAuthenticationConverter
+            KeycloakAuthenticationConverter keycloakAuthenticationConverter,
+            SkilloraAuthenticationConverter skilloraAuthenticationConverter,
+            RsaKeyProvider rsaKeyProvider
     ) {
         this.objectMapper = objectMapper;
         this.keycloakAuthenticationConverter = keycloakAuthenticationConverter;
+        this.skilloraAuthenticationConverter = skilloraAuthenticationConverter;
+        this.rsaKeyProvider = rsaKeyProvider;
     }
 
     @Bean
@@ -41,15 +58,72 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // 1. Keycloak tokens are accepted ONLY by the exchange endpoint.
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    @Order(1)
+    public SecurityFilterChain keycloakFilterChain(HttpSecurity http)
+            throws Exception {
+
+        http
+                .securityMatcher("/api/v1/auth/exchange")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().authenticated()
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(this::handleAuthException)
+                        .accessDeniedHandler(this::handleAccessDenied)
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(keycloakAuthenticationConverter)
+                        )
+                );
+
+        return http.build();
+    }
+
+    // 2. All other protected endpoints use Skillora JWTs.
+    @Bean
+    @Order(2)
+    public SecurityFilterChain skilloraFilterChain(HttpSecurity http)
+            throws Exception {
+
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+                .withPublicKey(rsaKeyProvider.getPublicKey())
+                .signatureAlgorithm(SignatureAlgorithm.RS256)
+                .build();
+
+        OAuth2TokenValidator<Jwt> issuerValidator =
+                JwtValidators.createDefaultWithIssuer("skillora-user-service");
+
+        OAuth2TokenValidator<Jwt> audienceValidator = jwt ->
+                jwt.getAudience().contains("skillora-api")
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error(
+                                "invalid_token",
+                                "Invalid token audience",
+                                null
+                        )
+                );
+
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(
+                        issuerValidator,
+                        audienceValidator
+                )
+        );
+
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/exchange").authenticated()
                         .requestMatchers(
                                 "/api/v1/auth/**",
                                 "/.well-known/jwks.json",
@@ -71,7 +145,8 @@ public class SecurityConfig {
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt
-                                .jwtAuthenticationConverter(keycloakAuthenticationConverter)
+                                .decoder(decoder)
+                                .jwtAuthenticationConverter(skilloraAuthenticationConverter)
                         )
                 );
 
