@@ -68,7 +68,22 @@ public class PaymentController {
                         idempotencyKey
                 ));
     }
-
+    /**
+     * Authenticated user views only their own payments.
+     */
+    @GetMapping("/mine")
+    @SecurityRequirement(name = "bearerAuth")
+    public PageResponse<PaymentResponse> myPayments(
+            @AuthenticationPrincipal AuthUser requester,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            )
+            Pageable pageable
+    ) {
+        return paymentService.getMyPayments(requester, pageable);
+    }
     /**
      * Admin payment requests list.
      */

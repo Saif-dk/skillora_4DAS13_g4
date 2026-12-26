@@ -282,6 +282,25 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<PaymentResponse> getMyPayments(
+            AuthUser requester,
+            Pageable pageable
+    ) {
+        if (requester == null) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Authentication is required"
+            );
+        }
+
+        Page<Payment> page = payments.findByStudentId(
+                requester.userId(),
+                pageable
+        );
+
+        return toPage(page);
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<PaymentResponse> search(
             PaymentStatus status,
             String studentId,
