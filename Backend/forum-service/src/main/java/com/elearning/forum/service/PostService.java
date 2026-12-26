@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import com.elearning.forum.client.ClassroomClient;
+import com.elearning.forum.client.EligibilityResponse;
 
 import java.util.Comparator;
 import java.util.List;
@@ -25,16 +27,33 @@ public class PostService {
     private final PostRepository postRepository;
     private final ForumCategoryRepository categoryRepository;
     private final CommentRepository commentRepository;
+    private final ClassroomClient classroomClient;
 
     // ── Create ───────────────────────────────────────────────────────────────
 
     public PostResponse createPost(CreatePostRequest request, AuthUser author) {
+
+        // Check that the user has an ACTIVE enrollment in this class
+        EligibilityResponse eligibility = classroomClient.checkEligibility(
+                request.classId(),
+                author.userId()
+        );
+
+        if (eligibility == null || !eligibility.eligible()) {
+            throw new ForbiddenOperationException(
+                    "You must have an active enrollment in this class to create a post"
+            );
+        }
+
         ForumCategory category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("ForumCategory", request.categoryId()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "ForumCategory", request.categoryId()
+                ));
 
         Post post = Post.builder()
                 .title(request.title())
                 .content(request.content())
+                .classId(request.classId())
                 .categoryId(request.categoryId())
                 .authorId(author.userId())
                 .authorEmail(author.email())
@@ -42,6 +61,7 @@ public class PostService {
                 .build();
 
         Post saved = postRepository.save(post);
+
         return toResponse(saved, category.getName(), author.userId());
     }
 
@@ -192,6 +212,7 @@ public class PostService {
                 post.getId(),
                 post.getTitle(),
                 post.getContent(),
+                post.getClassId(),
                 post.getCategoryId(),
                 categoryName,
                 post.getAuthorId(),

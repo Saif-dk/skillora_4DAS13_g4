@@ -34,6 +34,9 @@ public class Post {
     private String content;
 
     @Indexed
+    private Long classId;
+
+    @Indexed
     private String categoryId;
 
     private String authorId;

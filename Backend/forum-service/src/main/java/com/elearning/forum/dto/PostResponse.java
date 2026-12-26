@@ -6,6 +6,7 @@ public record PostResponse(
         String id,
         String title,
         String content,
+        long classId,
         String categoryId,
         String categoryName,
         String authorId,
