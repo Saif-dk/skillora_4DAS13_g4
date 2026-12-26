@@ -38,14 +38,16 @@ public class JwtService {
         String userId = jwt.getSubject();
         String role = jwt.getClaimAsString("role");
         String email = jwt.getClaimAsString("email");
+        String name = jwt.getClaimAsString("name");
 
         if (userId == null || userId.isBlank()
-                || role == null || role.isBlank()) {
+                || role == null || role.isBlank()
+                || name == null || name.isBlank()) {
             throw new JwtException(
                     "JWT is missing required identity claims"
             );
         }
 
-        return new AuthUser(userId, email, role);
+        return new AuthUser(userId, email, role, name);
     }
 }

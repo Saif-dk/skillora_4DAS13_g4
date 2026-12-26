@@ -73,24 +73,23 @@ public class PaymentService {
      * Creates a payment request.
      * The request remains PENDING until an administrator reviews it.
      */
+
     public PaymentResponse initiate(
             InitiatePaymentRequest request,
             AuthUser requester,
             String idempotencyKey
     ) {
-        PaymentAccessPolicy.requireOwnerOrAdmin(
-                request.studentId(),
-                requester,
-                "You can only create payment requests for yourself"
-        );
+        // Identity comes exclusively from the authenticated JWT.
+        String studentId = requester.userId();
+        String studentName = requester.name();
 
         validateIdempotencyKey(idempotencyKey);
 
-        String fingerprint = fingerprint(request);
+        String fingerprint = fingerprint(request, studentId);
 
         Payment existing = payments
                 .findByStudentIdAndIdempotencyKey(
-                        request.studentId(),
+                        studentId,
                         idempotencyKey
                 )
                 .orElse(null);
@@ -101,7 +100,7 @@ public class PaymentService {
 
         verifyEnrollment(
                 request.enrollmentId(),
-                request.studentId(),
+                studentId,
                 request.courseId()
         );
 
@@ -126,7 +125,7 @@ public class PaymentService {
         }
 
         if (payments.existsByStudentIdAndCourseIdAndStatusIn(
-                request.studentId(),
+                studentId,
                 request.courseId(),
                 LIVE_STATUSES
         )) {
@@ -136,8 +135,8 @@ public class PaymentService {
         }
 
         Payment payment = new Payment();
-        payment.setStudentId(request.studentId());
-        payment.setStudentName(request.studentName());
+        payment.setStudentId(studentId);
+        payment.setStudentName(studentName);
         payment.setCourseId(request.courseId());
         payment.setCourseTitle(course.title());
         payment.setEnrollmentId(request.enrollmentId());
@@ -155,7 +154,7 @@ public class PaymentService {
         } catch (DataIntegrityViolationException exception) {
             Payment idempotent = payments
                     .findByStudentIdAndIdempotencyKey(
-                            request.studentId(),
+                            studentId,
                             idempotencyKey
                     )
                     .orElse(null);
@@ -171,6 +170,7 @@ public class PaymentService {
 
         return PaymentResponse.of(payment, null);
     }
+
 
     private PaymentResponse replay(Payment payment, String fingerprint) {
         if (!fingerprint.equals(payment.getRequestFingerprint())) {
@@ -198,11 +198,14 @@ public class PaymentService {
         }
     }
 
-    private static String fingerprint(InitiatePaymentRequest request) {
+
+    private static String fingerprint(
+            InitiatePaymentRequest request,
+            String studentId
+    ) {
         String normalized = String.join(
                 "\u0000",
-                request.studentId(),
-                request.studentName() == null ? "" : request.studentName(),
+                studentId,
                 String.valueOf(request.courseId()),
                 String.valueOf(request.enrollmentId()),
                 request.amount()
@@ -226,6 +229,7 @@ public class PaymentService {
             );
         }
     }
+
 
     @Transactional(readOnly = true)
     public PaymentStatusResponse getStatus(

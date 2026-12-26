@@ -31,8 +31,14 @@ public class JwtService {
         this.audience = audience;
     }
 
-    public String generateToken(String userId, String email, String role) {
+    public String generateToken(
+            String userId,
+            String email,
+            String role,
+            String name
+    ) {
         Instant now = Instant.now();
+
         return Jwts.builder()
                 .header()
                 .keyId(keyProvider.getKeyId())
@@ -44,13 +50,13 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .claim("email", email)
                 .claim("role", role)
+                .claim("name", name)
                 .claim("typ", "user")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(keyProvider.getPrivateKey(), Jwts.SIG.RS256)
                 .compact();
     }
-
     public String generateServiceToken(String clientId, List<String> audiences, String scope, long ttlSeconds) {
         Instant now = Instant.now();
         var builder = Jwts.builder()

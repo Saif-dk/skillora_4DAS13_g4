@@ -110,7 +110,14 @@ public class AuthService {
         }
 
         String roleName = resolveUserRoleName(user);
-        String token = jwtService.generateToken(user.getId(), user.getEmail(), roleName);
+        String fullName = user.getFirstName() + " " + user.getLastName();
+
+        String token = jwtService.generateToken(
+                user.getId(),
+                user.getEmail(),
+                roleName,
+                fullName
+        );
 
         return AuthResponse.builder()
                 .token(token)
