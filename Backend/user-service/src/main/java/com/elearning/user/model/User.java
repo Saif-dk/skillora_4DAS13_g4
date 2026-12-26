@@ -28,6 +28,9 @@ public class User {
     @Indexed(unique = true)
     private String email;
 
+    @Indexed(unique = true, sparse = true)
+    private String keycloakId;
+
     private String passwordHash;
 
     private String roleId;

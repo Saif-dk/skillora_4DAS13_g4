@@ -1,6 +1,7 @@
+
 package com.elearning.user.config;
 
-import com.elearning.user.security.JwtAuthFilter;
+import com.elearning.user.security.KeycloakAuthenticationConverter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,7 +15,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -25,12 +25,15 @@ import java.util.Map;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    private final JwtAuthFilter jwtAuthFilter;
     private final ObjectMapper objectMapper;
+    private final KeycloakAuthenticationConverter keycloakAuthenticationConverter;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, ObjectMapper objectMapper) {
-        this.jwtAuthFilter = jwtAuthFilter;
+    public SecurityConfig(
+            ObjectMapper objectMapper,
+            KeycloakAuthenticationConverter keycloakAuthenticationConverter
+    ) {
         this.objectMapper = objectMapper;
+        this.keycloakAuthenticationConverter = keycloakAuthenticationConverter;
     }
 
     @Bean
@@ -41,41 +44,71 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/auth/**", "/.well-known/jwks.json", "/error").permitAll()
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/actuator/**").hasRole("ADMIN")
-                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated()
-            )
-            .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(this::handleAuthException)
-                .accessDeniedHandler(this::handleAccessDenied)
-            )
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/api/v1/auth/**",
+                                "/.well-known/jwks.json",
+                                "/error"
+                        ).permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**"
+                        ).permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .anyRequest().authenticated()
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(this::handleAuthException)
+                        .accessDeniedHandler(this::handleAccessDenied)
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(keycloakAuthenticationConverter)
+                        )
+                );
 
         return http.build();
     }
 
-    private void handleAuthException(HttpServletRequest request,
-                                     HttpServletResponse response,
-                                     org.springframework.security.core.AuthenticationException ex)
-            throws IOException {
-        writeError(response, HttpStatus.UNAUTHORIZED, "Authentication required", request.getRequestURI());
+    private void handleAuthException(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            org.springframework.security.core.AuthenticationException ex
+    ) throws IOException {
+        writeError(
+                response,
+                HttpStatus.UNAUTHORIZED,
+                "Authentication required",
+                request.getRequestURI()
+        );
     }
 
-    private void handleAccessDenied(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    org.springframework.security.access.AccessDeniedException ex)
-            throws IOException {
-        writeError(response, HttpStatus.FORBIDDEN, "Access denied", request.getRequestURI());
+    private void handleAccessDenied(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            org.springframework.security.access.AccessDeniedException ex
+    ) throws IOException {
+        writeError(
+                response,
+                HttpStatus.FORBIDDEN,
+                "Access denied",
+                request.getRequestURI()
+        );
     }
 
-    private void writeError(HttpServletResponse response, HttpStatus status, String message, String path)
-            throws IOException {
+    private void writeError(
+            HttpServletResponse response,
+            HttpStatus status,
+            String message,
+            String path
+    ) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());
         body.put("status", status.value());
@@ -85,6 +118,7 @@ public class SecurityConfig {
 
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(), body);
     }
 }

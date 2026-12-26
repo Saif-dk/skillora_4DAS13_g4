@@ -27,13 +27,14 @@ import com.elearning.user.repository.UserRepository;
 import com.elearning.user.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
+import com.elearning.user.keycloak.KeycloakClient;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -47,19 +48,21 @@ public class AuthService {
     private final JwtService jwtService;
     private final UserEventPublisher userEventPublisher;
     private final ServiceClientProperties serviceClientProperties;
-
+    private final KeycloakClient keycloakClient ;
     public AuthService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        UserEventPublisher userEventPublisher,
-                       ServiceClientProperties serviceClientProperties) {
+                       ServiceClientProperties serviceClientProperties,
+                       KeycloakClient keycloakClient) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.userEventPublisher = userEventPublisher;
         this.serviceClientProperties = serviceClientProperties;
+        this.keycloakClient = keycloakClient;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -71,27 +74,51 @@ public class AuthService {
         }
 
         Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new BadRequestException("Role not found in database: " + roleName));
+                .orElseThrow(() -> new BadRequestException(
+                        "Role not found in database: " + roleName));
 
-        Instant now = Instant.now();
-        User user = User.builder()
-                .firstName(request.getFirstName().trim())
-                .lastName(request.getLastName().trim())
-                .email(email)
-                .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .roleId(role.getId())
-                .status(UserStatus.ACTIVE)
-                .createdAt(now)
-                .updatedAt(now)
-                .build();
+        String keycloakId = keycloakClient.createUser(
+                email,
+                request.getFirstName().trim(),
+                request.getLastName().trim()
+        );
 
-        User saved = userRepository.save(user);
         try {
-            userEventPublisher.publishUserRegistered(saved, role.getName());
-        } catch (Exception ignored) {
-            // Registration must succeed even if event publication throws unexpectedly
+            keycloakClient.setUserPassword(keycloakId, request.getPassword());
+            keycloakClient.assignRealmRole(keycloakId, roleName);
+
+            Instant now = Instant.now();
+
+            User user = User.builder()
+                    .firstName(request.getFirstName().trim())
+                    .lastName(request.getLastName().trim())
+                    .email(email)
+                    .keycloakId(keycloakId)
+                    .roleId(role.getId())
+                    .status(UserStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            User saved = userRepository.save(user);
+
+            try {
+                userEventPublisher.publishUserRegistered(saved, role.getName());
+            } catch (Exception ignored) {
+                // Registration must succeed even if event publication fails.
+            }
+
+            return toUserResponse(saved, role.getName());
+
+        } catch (Exception ex) {
+            try {
+                keycloakClient.deleteUser(keycloakId);
+            } catch (Exception rollbackException) {
+                ex.addSuppressed(rollbackException);
+            }
+
+            throw ex;
         }
-        return toUserResponse(saved, role.getName());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -196,7 +223,7 @@ public class AuthService {
         }
 
         Instant requestTime = Instant.now();
-        String deletionRequestId = java.util.UUID.randomUUID().toString();
+        String deletionRequestId = UUID.randomUUID().toString();
         user.setStatus(UserStatus.DELETION_PENDING);
         user.setDeletionRequestId(deletionRequestId);
         user.setDeletionRequestedAt(requestTime);
@@ -229,17 +256,42 @@ public class AuthService {
                 .collect(Collectors.toList());
     }
 
-    public UserResponse adminUpdateUser(String id, AdminUpdateUserRequest request) {
+    public UserResponse adminUpdateUser(
+            String id,
+            AdminUpdateUserRequest request
+    ) {
         String targetRoleName = resolveUpdatableRoleName(request.getRole());
         User user = findUserOrThrow(id);
         String currentRoleName = resolveUserRoleName(user);
 
         if ("ADMIN".equals(currentRoleName)) {
-            throw new BadRequestException("On ne modifie pas le rôle d'un compte ADMIN");
+            throw new BadRequestException(
+                    "On ne modifie pas le rôle d'un compte ADMIN"
+            );
         }
 
         Role newRole = roleRepository.findByName(targetRoleName)
-                .orElseThrow(() -> new BadRequestException("Role not found in database: " + targetRoleName));
+                .orElseThrow(() -> new BadRequestException(
+                        "Role not found in database: " + targetRoleName
+                ));
+
+        if (user.getKeycloakId() == null || user.getKeycloakId().isBlank()) {
+            throw new IllegalStateException(
+                    "User has no linked Keycloak account: " + id
+            );
+        }
+
+        if (!currentRoleName.equals(targetRoleName)) {
+            keycloakClient.assignRealmRole(
+                    user.getKeycloakId(),
+                    targetRoleName
+            );
+
+            keycloakClient.removeRealmRole(
+                    user.getKeycloakId(),
+                    currentRoleName
+            );
+        }
 
         user.setFirstName(request.getFirstName().trim());
         user.setLastName(request.getLastName().trim());
@@ -251,46 +303,77 @@ public class AuthService {
 
     public UserResponse activateUser(String id) {
         User user = findUserOrThrow(id);
+
         if (user.getStatus() == UserStatus.ACTIVE) {
-            throw new ConflictException("Ce compte utilisateur est déjà actif");
+            throw new ConflictException(
+                    "Ce compte utilisateur est déjà actif"
+            );
         }
+
+        if (user.getKeycloakId() == null || user.getKeycloakId().isBlank()) {
+            throw new IllegalStateException(
+                    "User has no linked Keycloak account: " + id
+            );
+        }
+
+        keycloakClient.setUserEnabled(user.getKeycloakId(), true);
 
         user.setStatus(UserStatus.ACTIVE);
         user.setUpdatedAt(Instant.now());
+
         User saved = userRepository.save(user);
         String roleName = resolveUserRoleName(saved);
+
         try {
             userEventPublisher.publishUserActivated(saved, roleName);
         } catch (Exception ignored) {
-            // Activation must succeed even if event enqueue throws unexpectedly
+            // Activation must succeed even if event enqueue throws unexpectedly.
         }
+
         return toUserResponse(saved, roleName);
     }
-
     public UserResponse deactivateUser(String id, String currentAdminId) {
         User user = findUserOrThrow(id);
 
         if (id.equals(currentAdminId)) {
-            throw new BadRequestException("Un administrateur ne peut pas se désactiver lui-même");
+            throw new BadRequestException(
+                    "Un administrateur ne peut pas se désactiver lui-même"
+            );
         }
 
         String roleName = resolveUserRoleName(user);
+
         if ("ADMIN".equals(roleName)) {
-            throw new BadRequestException("Impossible de désactiver un compte ADMIN");
+            throw new BadRequestException(
+                    "Impossible de désactiver un compte ADMIN"
+            );
         }
 
         if (user.getStatus() == UserStatus.INACTIVE) {
-            throw new ConflictException("Ce compte utilisateur est déjà inactif");
+            throw new ConflictException(
+                    "Ce compte utilisateur est déjà inactif"
+            );
         }
+
+        if (user.getKeycloakId() == null || user.getKeycloakId().isBlank()) {
+            throw new IllegalStateException(
+                    "User has no linked Keycloak account: " + id
+            );
+        }
+
+        keycloakClient.setUserEnabled(user.getKeycloakId(), false);
 
         user.setStatus(UserStatus.INACTIVE);
         user.setUpdatedAt(Instant.now());
+
         User saved = userRepository.save(user);
+
         try {
             userEventPublisher.publishUserDeactivated(saved, roleName);
         } catch (Exception ignored) {
-            // Deactivation must succeed even if event enqueue throws unexpectedly
+            // Deactivation must succeed even if event enqueue throws unexpectedly.
         }
+
         return toUserResponse(saved, roleName);
     }
 
@@ -316,7 +399,7 @@ public class AuthService {
         }
 
         Instant requestTime = Instant.now();
-        String deletionRequestId = java.util.UUID.randomUUID().toString();
+        String deletionRequestId = UUID.randomUUID().toString();
         user.setStatus(UserStatus.DELETION_PENDING);
         user.setDeletionRequestId(deletionRequestId);
         user.setDeletionRequestedAt(requestTime);
