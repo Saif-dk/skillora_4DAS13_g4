@@ -26,6 +26,12 @@ public class Complaint {
     @Column(nullable = false)
     private String requesterId;
 
+    @Column(name = "course_id")
+    private Long courseId;
+
+    @Column(name = "payment_id")
+    private Long paymentId;
+
     @Column(nullable = false, length = 150)
     private String subject;
 

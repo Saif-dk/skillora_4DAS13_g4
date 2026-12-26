@@ -104,7 +104,7 @@ app:
     audience: ${JWT_AUDIENCE:skillora-api}
 
   service-token:
-    jwks-uri: ${SERVICE_TOKEN_JWKS_URI:}
+    jwks-uri: ${SERVICE_TOKEN_JWKS_URI:http://localhost:8086/.well-known/jwks.json}
     issuer: ${SERVICE_TOKEN_ISSUER:skillora-user-service}
     audience: ${SERVICE_TOKEN_AUDIENCE:skillora-payment-service}
     client-id: payment-service

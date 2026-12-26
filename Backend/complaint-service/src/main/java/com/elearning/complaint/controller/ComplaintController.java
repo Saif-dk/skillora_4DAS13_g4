@@ -56,7 +56,9 @@ public class ComplaintController {
                                             {
                                               "subject": "Problème de paiement",
                                               "description": "J'ai payé mais je n'ai pas accès au cours.",
-                                              "categoryId": "11111111-2222-3333-4444-555555555555"
+                                              "categoryId": "11111111-2222-3333-4444-555555555555",
+                                              "courseId": "2",
+                                              "paymentId": null
                                             }
                                             """
                             )

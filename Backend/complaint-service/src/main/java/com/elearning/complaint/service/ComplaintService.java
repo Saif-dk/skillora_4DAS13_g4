@@ -7,7 +7,7 @@ import com.elearning.complaint.repository.*;
 import com.elearning.complaint.security.AuthUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.elearning.complaint.client.CourseServiceClient;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Comparator;
@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.elearning.complaint.client.PaymentServiceClient;
 
 @Service
 @Transactional
@@ -28,17 +29,23 @@ public class ComplaintService {
     private final ComplaintReplyRepository replyRepository;
     private final ComplaintCategoryRepository categoryRepository;
     private final ComplaintStatusRepository statusRepository;
-
-    public ComplaintService(ComplaintRepository complaintRepository,
-                            ComplaintReplyRepository replyRepository,
-                            ComplaintCategoryRepository categoryRepository,
-                            ComplaintStatusRepository statusRepository) {
+    private final CourseServiceClient courseServiceClient;
+    private final PaymentServiceClient paymentServiceClient;
+    public ComplaintService(
+            ComplaintRepository complaintRepository,
+            ComplaintReplyRepository replyRepository,
+            ComplaintCategoryRepository categoryRepository,
+            ComplaintStatusRepository statusRepository,
+            CourseServiceClient courseServiceClient,
+            PaymentServiceClient paymentServiceClient
+    ) {
         this.complaintRepository = complaintRepository;
         this.replyRepository = replyRepository;
         this.categoryRepository = categoryRepository;
         this.statusRepository = statusRepository;
+        this.courseServiceClient = courseServiceClient;
+        this.paymentServiceClient = paymentServiceClient;
     }
-
     // ─── Reference Data & Categories CRUD ───────────────────────────────────────
 
     @Transactional(readOnly = true)
@@ -90,21 +97,48 @@ public class ComplaintService {
 
     // ─── Create Complaint ────────────────────────────────────────────────────────
 
-    public ComplaintResponse createComplaint(CreateComplaintRequest request, AuthUser authUser) {
+
+    public ComplaintResponse createComplaint(
+            CreateComplaintRequest request,
+            AuthUser authUser
+    ) {
         if ("ADMIN".equals(authUser.role())) {
-            throw new ForbiddenOperationException("Les administrateurs ne peuvent pas soumettre de réclamations.");
+            throw new ForbiddenOperationException(
+                    "Les administrateurs ne peuvent pas soumettre de réclamations."
+            );
         }
 
-        ComplaintCategory category = categoryRepository.findById(request.categoryId().toString())
-                .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + request.categoryId()));
+        // Synchronous validation with Course Service
+        if (request.courseId() != null) {
+            courseServiceClient.validateCourse(request.courseId());
+        }
+
+        // Synchronous validation with Payment Service
+        if (request.paymentId() != null) {
+            paymentServiceClient.validatePayment(
+                    request.paymentId(),
+                    authUser.userId()
+            );
+        }
+
+        ComplaintCategory category = categoryRepository
+                .findById(request.categoryId().toString())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Catégorie introuvable : " + request.categoryId()
+                ));
 
         ComplaintStatus openStatus = statusRepository.findByLibelle("OPEN")
-                .orElseThrow(() -> new ResourceNotFoundException("Statut OPEN introuvable. Veuillez initialiser les données."));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Statut OPEN introuvable. Veuillez initialiser les données."
+                ));
 
         Instant now = Instant.now();
+
         Complaint complaint = Complaint.builder()
                 .reference(generateReference())
                 .requesterId(authUser.userId())
+                .courseId(request.courseId())
+                .paymentId(request.paymentId())
                 .subject(request.subject().trim())
                 .description(request.description().trim())
                 .category(category)
@@ -114,8 +148,10 @@ public class ComplaintService {
                 .build();
 
         Complaint saved = complaintRepository.save(complaint);
+
         return toComplaintResponse(saved);
     }
+
 
     // ─── List Complaints ─────────────────────────────────────────────────────────
 
@@ -421,6 +457,8 @@ public class ComplaintService {
                 c.getId(),
                 c.getReference(),
                 c.getRequesterId(),
+                c.getCourseId(),
+                c.getPaymentId(),
                 c.getSubject(),
                 c.getDescription(),
                 c.getCategory() != null ? c.getCategory().getLibelle() : null,

@@ -87,4 +87,18 @@ public class GlobalExceptionHandler {
                 .body(buildBody(HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
                         "Service temporairement indisponible : base de données injoignable", req.getRequestURI()));
     }
+    @ExceptionHandler(DependencyUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleDependencyUnavailable(
+            DependencyUnavailableException ex,
+            HttpServletRequest req
+    ) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(buildBody(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Service Unavailable",
+                        ex.getMessage(),
+                        req.getRequestURI()
+                ));
+    }
 }
+
