@@ -1,0 +1,3 @@
+﻿CREATE DATABASE IF NOT EXISTS gestion_cours;
+CREATE DATABASE IF NOT EXISTS classe_db;
+CREATE DATABASE IF NOT EXISTS elearning_complaints;

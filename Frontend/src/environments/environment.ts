@@ -1,6 +1,6 @@
 export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:8089',
+  production: true,
+  apiUrl: 'http://localhost:8091',
   keycloak: {
     url: 'http://localhost:8180',
     realm: 'skillora',

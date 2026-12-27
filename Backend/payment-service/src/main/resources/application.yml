@@ -108,7 +108,7 @@ app:
     issuer: ${SERVICE_TOKEN_ISSUER:skillora-user-service}
     audience: ${SERVICE_TOKEN_AUDIENCE:skillora-payment-service}
     client-id: payment-service
-    client-secret: SkilloraInternalSecret_ChangeMe_2026
+    client-secret: ${PAYMENT_SERVICE_CLIENT_SECRET:SkilloraInternalSecret_ChangeMe_2026}
 messaging:
   outbox:
     interval-ms: ${OUTBOX_INTERVAL_MS:1500}

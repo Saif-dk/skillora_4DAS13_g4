@@ -1,17 +1,367 @@
 
 services:
+  # ==========================================
+  # DATABASES
+  # ==========================================
+
+  mysql:
+    image: mysql:8.4
+    container_name: skillora-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: skillora_mysql_dev
+      MYSQL_DATABASE: gestion_cours
+    ports:
+      - "3308:3306"
+    volumes:
+      - skillora_mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pskillora_mysql_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:7
+    container_name: skillora-mongodb
+    ports:
+      - "27018:27017"
+    volumes:
+      - skillora_mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: skillora-postgres
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5433:5432"
+    volumes:
+      - skillora_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payment_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ==========================================
+  # RABBITMQ
+  # ==========================================
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: skillora-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: skillora
+      RABBITMQ_DEFAULT_PASS: skillora_rabbit_dev
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - skillora_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ==========================================
+  # KEYCLOAK
+  # ==========================================
+
   keycloak:
     image: quay.io/keycloak/keycloak:latest
     container_name: skillora-keycloak
     command: start-dev
-    ports:
-       - "8180:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin123
+    ports:
+      - "8180:8080"
     volumes:
       - keycloak_data:/opt/keycloak/data
     restart: unless-stopped
 
+  # ==========================================
+  # EUREKA
+  # ==========================================
+
+  eureka-server:
+    image: skillora-eureka:1.0
+    container_name: skillora-eureka
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+
+  # ==========================================
+  # USER SERVICE
+  # ==========================================
+
+  user-service:
+    image: skillora-user:1.0
+    container_name: skillora-user
+    ports:
+      - "8095:8086"
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/elearning_users
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/skillora
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/skillora/protocol/openid-connect/certs
+      KEYCLOAK_SERVER_URL: http://keycloak:8080
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # COURSE SERVICE
+  # ==========================================
+
+  course-service:
+    image: skillora-course:1.0
+    container_name: skillora-course
+    ports:
+      - "8092:8085"
+    environment:
+      COURSE_DB_URL: jdbc:mysql://mysql:3306/gestion_cours?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      COURSE_DB_USER: root
+      COURSE_DB_PASSWORD: skillora_mysql_dev
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # CLASSROOM SERVICE
+  # ==========================================
+
+  class-service:
+    image: skillora-classe:1.0
+    container_name: skillora-classe
+    ports:
+      - "8093:8083"
+    environment:
+      CLASS_DB_URL: jdbc:mysql://mysql:3306/classe_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      CLASS_DB_USER: root
+      CLASS_DB_PASSWORD: skillora_mysql_dev
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # COMPLAINT SERVICE
+  # ==========================================
+
+  complaint-service:
+    image: skillora-complaint:1.0
+    container_name: skillora-complaint
+    ports:
+      - "8094:8087"
+    environment:
+      COMPLAINT_DB_URL: jdbc:mysql://mysql:3306/elearning_complaints?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      COMPLAINT_DB_USER: root
+      COMPLAINT_DB_PASSWORD: skillora_mysql_dev
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+      USER_SERVICE_URL: http://user-service:8086
+      COURSE_SERVICE_URL: http://course-service:8085
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+      course-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # EXAM SERVICE
+  # ==========================================
+
+  examen-service:
+    image: skillora-examen:1.0
+    container_name: skillora-examen
+    ports:
+      - "8096:8082"
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/examen_db
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # FORUM SERVICE
+  # ==========================================
+
+  forum-service:
+    image: skillora-forum:1.0
+    container_name: skillora-forum
+    ports:
+      - "8097:8088"
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/elearning_forum
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # PAYMENT SERVICE
+  # ==========================================
+
+  payment-service:
+    image: skillora-payment:1.0
+    container_name: skillora-payment
+    ports:
+      - "8098:8084"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: admin
+      DB_SCHEMA: payment
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: skillora
+      RABBITMQ_PASSWORD: skillora_rabbit_dev
+      USER_SERVICE_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+      SERVICE_TOKEN_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # API GATEWAY
+  # ==========================================
+
+  gateway:
+    image: skillora-gateway:1.0
+    container_name: skillora-gateway
+    ports:
+      - "8091:8089"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JWT_JWKS_URI: http://user-service:8086/.well-known/jwks.json
+    depends_on:
+      eureka-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # ==========================================
+  # ANGULAR FRONTEND
+  # ==========================================
+
+  frontend:
+    image: skillora-frontend:1.0
+    container_name: skillora-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - gateway
+      - keycloak
+    restart: unless-stopped
+
+# ==========================================
+# PERSISTENT VOLUMES
+# ==========================================
+
 volumes:
+  skillora_mysql_data:
+  skillora_mongodb_data:
+  skillora_postgres_data:
+  skillora_rabbitmq_data:
+
   keycloak_data:
+    external: true
+    name: skillora_4das13_g4_keycloak_data
