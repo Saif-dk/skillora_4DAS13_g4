@@ -1,3 +1,4 @@
+
 package com.skillora.course.config;
 
 import io.swagger.v3.oas.models.Components;
@@ -35,7 +36,7 @@ public class OpenApiConfig {
                                 Ce service ne crée pas de tokens JWT. Authentifiez-vous d'abord sur user-service (POST /api/v1/auth/login), puis cliquez sur "Authorize" et collez uniquement le JWT reçu.
                                 """))
                 .servers(List.of(
-                        new Server().url("http://localhost:8089").description("API Gateway"),
+                        new Server().url("http://localhost:8091").description("API Gateway (Docker host)"),
                         new Server().url("http://localhost:" + serverPort).description("Course Service (Direct dev)")
                 ))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))

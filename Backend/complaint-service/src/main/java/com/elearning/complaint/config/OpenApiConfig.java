@@ -1,3 +1,4 @@
+
 package com.elearning.complaint.config;
 
 import io.swagger.v3.oas.models.Components;
@@ -27,7 +28,7 @@ public class OpenApiConfig {
     public OpenAPI complaintServiceOpenAPI() {
         return new OpenAPI()
                 .servers(List.of(
-                        new Server().url("http://localhost:8089").description("API Gateway"),
+                        new Server().url("http://localhost:8091").description("API Gateway (Docker host)"),
                         new Server().url("http://localhost:" + serverPort).description("Complaint Service (Direct dev)")
                 ))
                 .info(new Info()

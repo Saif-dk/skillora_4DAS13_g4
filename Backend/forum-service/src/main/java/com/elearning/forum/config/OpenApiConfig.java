@@ -28,7 +28,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info().title("Forum Service API").version("1.0"))
                 .servers(List.of(
-                        new Server().url("http://localhost:8089").description("API Gateway"),
+                        new Server().url("http://localhost:8091").description("API Gateway (Docker host)"),
                         new Server().url("http://localhost:" + serverPort).description("Forum Service (Direct dev)")
                 ))
                 .components(new Components().addSecuritySchemes(

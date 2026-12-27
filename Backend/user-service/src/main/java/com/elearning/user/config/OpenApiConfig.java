@@ -41,8 +41,8 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .servers(List.of(
                         new Server()
-                                .url("http://localhost:8089")
-                                .description("API Gateway"),
+                                .url("http://localhost:8091")
+                                .description("API Gateway (Docker host)"),
                         new Server()
                                 .url("http://localhost:" + serverPort)
                                 .description("User Service (Direct dev)")

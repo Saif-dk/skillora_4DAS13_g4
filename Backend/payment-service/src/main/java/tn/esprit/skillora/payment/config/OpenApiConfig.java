@@ -31,7 +31,7 @@ public class OpenApiConfig {
                         .version("v1")
                         .description("Payments, invoices and refunds of the e-learning platform"))
                 .servers(List.of(
-                        new Server().url("http://localhost:8089").description("API Gateway"),
+                        new Server().url("http://localhost:8091").description("API Gateway (Docker host)"),
                         new Server().url("http://localhost:" + serverPort).description("Payment Service (Direct dev)")
                 ))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
